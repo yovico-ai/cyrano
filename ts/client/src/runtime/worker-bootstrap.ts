@@ -104,6 +104,13 @@ export function initWorker(
         if (original && original !== own) href = original;
     } catch { /* as told */ }
     const baseUrl = new URL(href);
+    // Computed once, with the URL constructor as it is now: rewritten code
+    // calls into the helpers below on every `x.postMessage` and `import()`,
+    // and a sandbox may have removed the worker's globals by then — ChatGPT's
+    // "Writing" card runner deletes all but the language's own (`URL` among
+    // them), and every post after that threw "URL is not defined".
+    const NURL = URL;
+    const apiOrigin = new NURL(config.apiBaseURL).origin;
     const wrappedLocation = new WorkerWrappedLocation(href);
     const rewriteOne = (rawUrl: string): string => rewriteUrl(rawUrl, baseUrl, config);
     const unwrapOne = (proxiedUrl: string): string => unwrapProxiedUrl(proxiedUrl, config);
@@ -137,7 +144,7 @@ export function initWorker(
         wrap_top_window: wrapTopWindow,
         wrap_parent_window: wrapParentWindow,
         wrap_document_write: (arg) => wrapDocumentWrite(arg, rewriteOne),
-        wrap_postMessage: (arg) => wrapPostMessage(arg, new URL(config.apiBaseURL).origin, () => null, (h: string) => h),
+        wrap_postMessage: (arg) => wrapPostMessage(arg, apiOrigin, () => null, (h: string) => h),
         // R14: a pattern destructured from the worker's global reads its
         // location view (no top / parent in a worker).
         wrap_pattern: (source) => (source === scope
@@ -155,7 +162,7 @@ export function initWorker(
                 case "writeln":
                     return wrapDocumentWrite({ obj }, rewriteOne);
                 case "postMessage":
-                    return wrapPostMessage({ obj }, new URL(config.apiBaseURL).origin, () => null, (h: string) => h);
+                    return wrapPostMessage({ obj }, apiOrigin, () => null, (h: string) => h);
                 case "eval":
                     return wrapEvalMemexp(obj);
             }
@@ -164,12 +171,12 @@ export function initWorker(
         wrap_eval: wrapEval,
         wrap_eval_arg: wrapEvalArg,
         wrap_eval_memexp: wrapEvalMemexp,
-        wrap_import_result: (p) => unwrapRejection(p, new URL(config.apiBaseURL).origin, unwrapOne, scopeDOMException),
+        wrap_import_result: (p) => unwrapRejection(p, apiOrigin, unwrapOne, scopeDOMException),
         wrap_import_arg: (specifier, scriptUrl) => {
             if (typeof specifier !== "string" || !isUrlLikeSpecifier(specifier)) return specifier;
             let base = baseUrl;
             if (typeof scriptUrl === "string") {
-                try { base = new URL(scriptUrl); } catch { /* keep the worker's */ }
+                try { base = new NURL(scriptUrl); } catch { /* keep the worker's */ }
             }
             // A module's URL: marked as a script's (spec/Containment.agda Dest).
             return rewriteUrl(specifier, base, config, undefined, "js");

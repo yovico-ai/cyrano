@@ -1318,8 +1318,9 @@
   "url": "https://www.rugerforum.net/",
   "why": "direct: empty 202 (an interstitial); proxied: empty 202 (an interstitial)",
   "from": "live-compare",
-  "seen": "2026-11-28T06:25",
-  "how": "assist"
+  "seen": "2026-11-28T18:00",
+  "how": "assist",
+  "times": 2
  },
  {
   "url": "https://www.dieselplace.com/threads/injector-sleeve-leaking-coolant.16271/",
@@ -1410,6 +1411,48 @@
   "why": "proxied: refused (403)",
   "from": "live-compare",
   "seen": "2026-11-28T15:36",
+  "how": "assist"
+ },
+ {
+  "url": "https://codes.iccsafe.org/content/IBC2021P1/chapter-16-structural-design",
+  "why": "direct: challenge page: \"Captcha Page\"; proxied: challenge page: \"Captcha Page\"",
+  "from": "live-compare",
+  "seen": "2026-11-28T16:43",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.ramchargercentral.com/threads/started-but-missing-backfiring-badly-now.44935/",
+  "why": "direct: empty 202 (an interstitial); proxied: empty 202 (an interstitial)",
+  "from": "live-compare",
+  "seen": "2026-11-28T17:42",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.moddedmustangs.com/threads/backfire-bucking.304578/",
+  "why": "direct: empty 202 (an interstitial); proxied: empty 202 (an interstitial)",
+  "from": "live-compare",
+  "seen": "2026-11-28T17:42",
+  "how": "assist"
+ },
+ {
+  "url": "https://matthewdicks.com/marchettis-constant-commute/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-28T18:02",
+  "how": "assist"
+ },
+ {
+  "url": "https://thesaurus.plus/thesaurus/suffused",
+  "why": "proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-28T18:11",
+  "how": "assist"
+ },
+ {
+  "url": "https://spyglass.getyarn.io/yarn-clip/516aef3b-ead7-4e55-81b6-0593ba569527/gif",
+  "why": "proxied: challenge page: \"Just a moment...\"",
+  "from": "live-compare",
+  "seen": "2026-11-28T18:33",
   "how": "assist"
  }
 ]

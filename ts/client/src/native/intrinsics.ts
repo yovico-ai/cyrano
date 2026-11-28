@@ -40,6 +40,8 @@ export const nR: typeof Reflect = copyOf(Reflect);
 export const nO: ObjectConstructor = copyOf(Object);
 /** Object.prototype's methods, as they were (call them with `ncall`). */
 export const nOP: Object = copyOf(Object.prototype);
+/** Array.isArray, as it was: a page may delete its globals (a sandbox's hardening removes `Array`). */
+export const nIsArray: (x: unknown) => x is unknown[] = Array.isArray;
 
 const reflectApply = nR.apply;
 

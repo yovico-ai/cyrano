@@ -1247,7 +1247,15 @@ Use-As-Dictionary gains `, type=crn`, which Chromium does not register). TLS res
   `sStarts(s, p)`, not `s.startsWith(p)`). tldts (the public-suffix list)
   is routed to them by a Vite transform (`vite.config.ts`); acorn calls
   none of them. Still live: the other Array/String/RegExp methods and
-  iteration (for…of, spread). Bisecting such a site:
+  iteration (for…of, spread). A page may also delete its globals and
+  freeze its global object (SES-style hardening: ChatGPT's "Writing" card
+  runner keeps only the language's own in its worker, then deep-freezes):
+  the R5 key becomes an accessor before a freeze or seal of the global
+  (a frozen data property read a stale key: `o[k]` gave undefined), the
+  runtime knows its globals by identity (`self` deleted, its hidden names
+  showed and were deleted), and helpers rewritten code calls take nothing
+  from the global at call time (`URL` was gone: every port post threw) —
+  `hardened-worker-vs-chromium`. Bisecting such a site:
   `CYRANO_DEBUG_JS_OFF` (rules), `CYRANO_DEBUG_NO_JS=<url re>`,
   `CYRANO_DEBUG_R5="[!]<url re> <lo> <hi> …; …"` (R5 by offset), and
   V8 coverage / pause-on-caught-exceptions over CDP, direct vs proxied.

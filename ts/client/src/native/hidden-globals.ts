@@ -12,7 +12,7 @@
 // it (`window.$rewriter`, `"$rewriter" in window`). This is the heuristic
 // limit REQUIREMENTS.md describes.
 
-import { SafeSet, SafeWeakMap, nO, nR } from "./intrinsics";
+import { SafeSet, SafeWeakMap, nIsArray, nO, nR } from "./intrinsics";
 import { wrapMethod } from "./surface";
 
 export const HIDDEN = ["$rewriter", "$rewriter_init", "$rewriter_init_worker", "$__crn_key__"];
@@ -56,9 +56,16 @@ export function defineHidden(scope: object, name: string, value: unknown): void 
     }
 }
 
-/** Whether `o` is a global object (of any realm): its `self` or `window` is itself. */
+// The global objects the runtime is installed on, by identity: a sandbox's
+// hardening deletes `self` from a worker's global prototypes, and then the
+// test below no longer knows the global — its hidden names showed, and the
+// hardening removed `$rewriter` itself.
+const knownGlobals = new SafeWeakMap<object, true>();
+
+/** Whether `o` is a global object (of any realm): one the runtime is installed on, or its `self` or `window` is itself. */
 function isGlobal(o: unknown): boolean {
     if (typeof o !== "object" || o === null) return false;
+    if (knownGlobals.has(o)) return true;
     try {
         const g = o as { window?: unknown; self?: unknown };
         return g.self === o || g.window === o;
@@ -68,13 +75,14 @@ function isGlobal(o: unknown): boolean {
 }
 
 export function patchReflection(realm: object): void {
+    knownGlobals.set(realm, true);
     const g = realm as unknown as { Object: ObjectConstructor; Reflect: typeof Reflect };
     const O = g.Object;
     const R = g.Reflect;
     if (!O || !R) return;
     const withoutHidden = (native: (...a: unknown[]) => unknown, self: unknown, args: unknown[]): unknown => {
         const out = nR.apply(native, self, args) as unknown;
-        const h = Array.isArray(out) ? hiddenKeys(args[0]) : null;
+        const h = nIsArray(out) ? hiddenKeys(args[0]) : null;
         return h ? (out as PropertyKey[]).filter((k) => !h.has(k)) : out;
     };
     wrapMethod<(...a: unknown[]) => unknown>(O, "getOwnPropertyNames", withoutHidden);
@@ -89,6 +97,34 @@ export function patchReflection(realm: object): void {
         if (h) for (const k of h) delete out[k as string];
         return out;
     });
+    // A page that freezes or seals its global object (SES-style hardening:
+    // ChatGPT's "Writing" card runner deep-freezes its worker's global) made
+    // `$__crn_key__` read-only, and every rewritten `obj[key]` after it read
+    // a stale key — `o[k]` gave undefined, the card never rendered. Before
+    // the native runs, the key becomes an accessor over a private variable:
+    // freezing leaves an accessor working, and the name is hidden from every
+    // reflection native, so the page cannot tell. (Only such a page pays for
+    // a setter on each computed access; the rest keep the data property.)
+    const keepKeyWritable = (native: (...a: unknown[]) => unknown, self: unknown, args: unknown[]): unknown => {
+        const o = args[0];
+        if (isGlobal(o)) {
+            try {
+                const d = nO.getOwnPropertyDescriptor(o as object, "$__crn_key__");
+                if (d && "value" in d && d.configurable) {
+                    let v = d.value as unknown;
+                    nO.defineProperty(o as object, "$__crn_key__", {
+                        get() { return v; },
+                        set(x: unknown) { v = x; },
+                        configurable: true,
+                        enumerable: false,
+                    });
+                }
+            } catch { /* the native decides */ }
+        }
+        return nR.apply(native, self, args);
+    };
+    wrapMethod<(...a: unknown[]) => unknown>(O, "freeze", keepKeyWritable);
+    wrapMethod<(...a: unknown[]) => unknown>(O, "seal", keepKeyWritable);
     const notOwn = (native: (...a: unknown[]) => unknown, self: unknown, args: unknown[]): unknown =>
         isHidden(self, args[0]) ? false : nR.apply(native, self, args);
     wrapMethod<(...a: unknown[]) => unknown>(O.prototype, "hasOwnProperty", notOwn);
