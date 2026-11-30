@@ -33,3 +33,7 @@ require (
 	golang.org/x/crypto v0.50.0 // indirect
 	golang.org/x/sys v0.43.0 // indirect
 )
+
+replace github.com/bogdanfinn/quic-go-utls => ../third_party/quic-go-utls
+
+replace github.com/bogdanfinn/utls => ../third_party/utls

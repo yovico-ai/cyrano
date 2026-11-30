@@ -16,11 +16,11 @@
 package upstream
 
 import (
+	"errors"
 	"github.com/bogdanfinn/fhttp/httptrace"
 	"github.com/yovico/cyrano/internal/dnscache"
 	"github.com/yovico/cyrano/internal/headerorder"
 	"github.com/yovico/cyrano/internal/urlrewrite"
-	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -30,9 +30,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
-	"sync"
 	"time"
 
 	fhttp "github.com/bogdanfinn/fhttp"
@@ -179,7 +179,11 @@ func (rt *RoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 		body = &countedBody{r: req.Body}
 		fReq, err = fhttp.NewRequestWithContext(ctx, req.Method, req.URL.String(), body)
 	} else {
-		fReq, err = fhttp.NewRequestWithContext(ctx, req.Method, req.URL.String(), req.Body)
+		// No body: none upstream either. http.NoBody passed on reads to the
+		// transport as a body of unknown length — over HTTP/3 the request's
+		// end of stream went in a later frame, after an empty body was
+		// copied, where Chrome ends a GET with its HEADERS frame.
+		fReq, err = fhttp.NewRequestWithContext(ctx, req.Method, req.URL.String(), nil)
 	}
 	if err != nil {
 		return nil, err

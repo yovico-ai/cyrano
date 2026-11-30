@@ -294,7 +294,22 @@ func newH3Transport(profile profiles.ClientProfile, roots *x509.CertPool, skipVe
 		PseudoHeaderOrder:  profile.GetHttp3PseudoHeaderOrder(),
 		SendGreaseFrames:   profile.GetHttp3SendGreaseFrames(),
 		PriorityParam:      profile.GetHttp3PriorityParam(),
-		QUICConfig:         &quic.Config{EnableDatagrams: true, HandshakeIdleTimeout: quicHandshakeTimeout},
+		QUICConfig: &quic.Config{
+			EnableDatagrams:      true,
+			HandshakeIdleTimeout: quicHandshakeTimeout,
+			// Chrome's handshake and limits (h3hello.go): what the
+			// transport parameters advertise is what quic-go enforces.
+			ClientHelloSpec:                chromeQUICHello,
+			ChromeInitialPackets:           true,
+			InitialPacketSize:              chromeQUICInitialPacket,
+			MaxIdleTimeout:                 chromeQUICIdleTimeoutMs * time.Millisecond,
+			InitialStreamReceiveWindow:     chromeQUICStreamWindow,
+			MaxStreamReceiveWindow:         chromeQUICStreamWindow,
+			InitialConnectionReceiveWindow: chromeQUICConnWindow,
+			MaxConnectionReceiveWindow:     chromeQUICConnWindow,
+			MaxIncomingStreams:             chromeQUICMaxStreamsBidi,
+			MaxIncomingUniStreams:          chromeQUICMaxStreamsUni,
+		},
 	}
 	if s := profile.GetHttp3Settings(); len(s) > 0 {
 		t.AdditionalSettings = make(map[uint64]uint64, len(s))
@@ -358,5 +373,26 @@ func (rt *RoundTripper) h3For(key string, profile profiles.ClientProfile) *h3Tra
 // request it is given (sent as given, every proxied navigation came back
 // H3_NO_ERROR / H3_REQUEST_CANCELLED), and the TCP fallback needs it intact.
 func h3RoundTrip(h *h3Transport, fReq *fhttp.Request) (*fhttp.Response, error) {
-	return h.t.RoundTrip(fReq.Clone(fReq.Context()))
+	req := fReq.Clone(fReq.Context())
+	crumbleCookies(req.Header)
+	return h.t.RoundTrip(req)
+}
+
+// crumbleCookies splits the Cookie header into one field per cookie, as
+// Chrome sends it over HTTP/3 (RFC 9114 §4.2.1 allows it; captured with
+// cmd/h3dump): a request's fields as Chrome's.
+func crumbleCookies(h fhttp.Header) {
+	vv := h["Cookie"]
+	if len(vv) == 0 {
+		return
+	}
+	var crumbs []string
+	for _, v := range vv {
+		for _, c := range strings.Split(v, ";") {
+			if c = strings.TrimSpace(c); c != "" {
+				crumbs = append(crumbs, c)
+			}
+		}
+	}
+	h["Cookie"] = crumbs
 }

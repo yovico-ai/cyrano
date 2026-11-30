@@ -232,11 +232,11 @@
  },
  {
   "url": "https://www.sports-reference.com/stathead/baseball/vs/chicago-cubs-vs-texas-rangers",
-  "why": "direct: challenge page: \"Just a moment...\"",
+  "why": "proxied: challenge page: \"Just a moment...\"",
   "from": "live-compare",
-  "seen": "2026-11-28T06:46",
+  "seen": "2026-11-30T00:54",
   "how": "assist",
-  "times": 53
+  "times": 54
  },
  {
   "url": "https://sneakernews.com/2026/11/13/k-swiss-racquet-club-black-karats-collection/",
@@ -1318,9 +1318,9 @@
   "url": "https://www.rugerforum.net/",
   "why": "direct: empty 202 (an interstitial); proxied: empty 202 (an interstitial)",
   "from": "live-compare",
-  "seen": "2026-11-29T23:08",
+  "seen": "2026-11-30T00:32",
   "how": "assist",
-  "times": 3
+  "times": 4
  },
  {
   "url": "https://www.dieselplace.com/threads/injector-sleeve-leaking-coolant.16271/",
@@ -1719,6 +1719,20 @@
   "why": "direct: empty 202 (an interstitial); proxied: empty 202 (an interstitial)",
   "from": "live-compare",
   "seen": "2026-11-29T23:50",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.coupang.com/",
+  "why": "direct: challenge page: \"Access Denied\"; proxied: challenge page: \"Access Denied\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T00:28",
+  "how": "assist"
+ },
+ {
+  "url": "https://econnect.bpcl.in/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T00:54",
   "how": "assist"
  }
 ]

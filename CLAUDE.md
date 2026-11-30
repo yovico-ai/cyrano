@@ -472,8 +472,17 @@ and origin are the opener's (`popup-blank-vs-chromium`;
   the page: the request goes again over TCP when none of its body went, the
   origin not marked broken (`TestH3_ConnectionLostRetriesOverTCP`; misting.party
   lost 12 resources in one burst). The exchange log line names the protocol
-  (`proto=`; its `conn=` is the TCP trace, stale for HTTP/3). Gaps: those two values differ from Chrome's;
-  the QUIC ClientHello is quic-go's, not Chrome's; fivebelow.com's QUIC handshake
+  (`proto=`; its `conn=` is the TCP trace, stale for HTTP/3). The QUIC
+  first flight is Chrome's (vendored quic-go-utls, `go/third_party/README.md`;
+  `h3hello.go`; compared with a real Chrome's by `cmd/qhdump`;
+  `TestH3_FirstFlightShape`): the ClientHello from a uTLS spec (Chrome's
+  extensions, transport parameters and limits, enforced as advertised),
+  QUICHE's chaos protector on 1250-byte Initials, 8-byte connection IDs. A
+  bodiless request's FIN rides its HEADERS' last STREAM frame, as Chrome's:
+  sent after them in an empty frame, claude.ai's edge answered every GET with
+  a header section over a packet (its routingHint cookie) 500
+  (`TestH3_BodilessRequestFinWithHeaders`); cookies go as one field each, as
+  Chrome's (`cmd/h3dump`). Gaps: those two SETTINGS values differ from Chrome's; fivebelow.com's QUIC handshake
   fails our RSA signature check (Chrome's succeeds); an alternative on
   another host or port is not taken; the broken period does not double.
   Compression dictionaries are never registered (spec/Dictionary.agda:
@@ -482,7 +491,10 @@ Use-As-Dictionary gains `, type=crn`, which Chromium does not register). TLS res
   `pre_shared_key`, so it kept no session cache and every connection was a
   full handshake; now the extension is last, absent while there is no
   ticket; `TestSessionResumption`, compared with a real Chrome's resumed
-  hello). Tickets are per (session, host) client — never another session's;
+  hello). A HelloRetryRequest to a resuming hello is answered with the
+  ticket again, binder over the retry's transcript (vendored utls: uTLS
+  refused it and the request failed, bat.bing.com;
+  `TestSessionResumptionAfterHelloRetryRequest`). Tickets are per (session, host) client — never another session's;
   session-less requests (every unauthenticated user's bucket) resume
   nothing — and lost when the client is swept (10 min idle) or the
   session's clients dropped; WebSocket (`tlsdial`) never resumes; Chrome partitions them by top-level site too, as

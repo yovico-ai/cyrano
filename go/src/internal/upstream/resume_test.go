@@ -78,3 +78,45 @@ func TestSessionResumption(t *testing.T) {
 		t.Errorf("resuming hello: pre_shared_key not last: %v", h)
 	}
 }
+
+// A server that wants a key share the hello did not send answers with a
+// HelloRetryRequest; Chrome sends its second hello with the same ticket
+// (the age and binder made again over the retry's transcript) and resumes.
+// uTLS refused ("uTLS does not support reprocessing of PSK key triggered by
+// HelloRetryRequest"): the request failed — bat.bing.com, every page with
+// Microsoft's UET tag, after its first connection.
+func TestSessionResumptionAfterHelloRetryRequest(t *testing.T) {
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.TLS.DidResume {
+			io.WriteString(w, "resumed")
+		} else {
+			io.WriteString(w, "full")
+		}
+	}))
+	srv.EnableHTTP2 = true
+	// Chrome's key shares are X25519MLKEM768 and X25519: P-256 only takes a retry.
+	srv.TLS = &tls.Config{MinVersion: tls.VersionTLS13, CurvePreferences: []tls.CurveID{tls.CurveP256}}
+	srv.StartTLS()
+	defer srv.Close()
+
+	rt := NewRoundTripper(true)
+	get := func() string {
+		req := newReq(t, "GET", srv.URL)
+		req = req.WithContext(context.WithValue(req.Context(), SessionKey{}, "s1"))
+		resp, err := rt.RoundTrip(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		rt.mu.Lock()
+		for _, e := range rt.clients {
+			e.client.CloseIdleConnections()
+		}
+		rt.mu.Unlock()
+		return string(b)
+	}
+	if got := []string{get(), get(), get()}; got[0] != "full" || got[1] != "resumed" || got[2] != "resumed" {
+		t.Fatalf("handshakes: got %v, want [full resumed resumed]", got)
+	}
+}

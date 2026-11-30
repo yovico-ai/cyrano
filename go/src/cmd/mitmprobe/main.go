@@ -60,7 +60,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	rt := upstream.NewRoundTripper(false)
+	rt := upstream.NewRoundTripper(os.Getenv("MITMPROBE_INSECURE") != "") // a local test server
 	protos := []string{"h2", "http/1.1"}
 	if *h1 {
 		protos = []string{"http/1.1"}
