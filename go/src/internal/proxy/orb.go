@@ -10,7 +10,8 @@ import (
 	"github.com/yovico/cyrano/internal/urlrewrite"
 )
 
-// Opaque Response Blocking for scripts (spec/Orb.agda; urlrewrite/orb.go).
+// Opaque Response Blocking for scripts, images, stylesheets and media
+// (spec/Orb.agda; urlrewrite/orb.go).
 //
 // A page's <script> to another origin without crossorigin is a no-cors
 // request, and Chromium blocks a response that is not script (a PDF, JSON,
@@ -26,11 +27,19 @@ import (
 // ErrOrbBlocked fails a script response ORB would block.
 var ErrOrbBlocked = errors.New("blocked by ORB")
 
-// OrbBlocks reports whether the proxy fails this response to a script
-// request, given (at least) the first bytes of its decoded body.
+// OrbBlocks reports whether the proxy fails this response to a script,
+// image, stylesheet, audio or video request (spec Orb.orbDest), given (at
+// least) the first bytes of its decoded body. An image or a stylesheet of
+// another origin answered with an HTML error page reached the page through
+// the proxy (its 404 in the timing entry, a MIME refusal on the console:
+// www.local.com, nbclosangeles.com), where Chromium blocks it silently.
 func OrbBlocks(resp *http.Response, body []byte) bool {
 	req := resp.Request
-	if req == nil || req.URL == nil || !strings.EqualFold(req.Header.Get("Sec-Fetch-Dest"), "script") {
+	if req == nil || req.URL == nil || !urlrewrite.OrbDest(req.Header.Get("Sec-Fetch-Dest")) {
+		return false
+	}
+	// A range response (media) is outside the model: never judged.
+	if resp.StatusCode == http.StatusPartialContent {
 		return false
 	}
 	page, _ := req.Context().Value(requesterKey{}).(string)
@@ -51,6 +60,25 @@ func OrbBlocks(resp *http.Response, body []byte) bool {
 	}
 	redirect := resp.StatusCode >= 300 && resp.StatusCode < 400 && resp.Header.Get("Location") != ""
 	return urlrewrite.ProxyOrbBlocks(cross, redirect, ct, hasCT, noCors, body)
+}
+
+// OrbNeedsSniff reports whether OrbBlocks's answer for resp needs its
+// body: a judged request (cross-origin to a known page, no-cors, not a
+// redirect) whose Content-Type is one ORB sniffs. Without it, OrbBlocks
+// with no body answers.
+func OrbNeedsSniff(resp *http.Response) bool {
+	req := resp.Request
+	if req == nil || req.URL == nil || !urlrewrite.OrbDest(req.Header.Get("Sec-Fetch-Dest")) || resp.StatusCode == http.StatusPartialContent {
+		return false
+	}
+	if !strings.EqualFold(req.Header.Get("Sec-Fetch-Mode"), "no-cors") {
+		return false
+	}
+	if page, _ := req.Context().Value(requesterKey{}).(string); page == "" {
+		return false
+	}
+	cts, hasCT := resp.Header["Content-Type"]
+	return urlrewrite.OrbNeedsBody(strings.Join(cts, ","), hasCT && len(cts) > 0)
 }
 
 // integrityKey carries the integrity mark of the request's proxified URL.

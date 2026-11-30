@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"sort"
 	"strconv"
@@ -120,11 +121,37 @@ func safelistedHeader(name, v string) bool {
 type headerPair struct{ name, value string }
 
 // unsafeNames: lowercased, sorted, no repeats.
+// forbiddenHeader is spec Preflight.forbiddenHeader: a name the browser
+// drops from what the page sets (Chromium's list, measured; a method
+// override naming CONNECT, TRACE or TRACK). Through the proxy the request
+// still carries one by that name, the browser's own (its Cookie for the
+// proxy, User-Agent, Sec-Fetch-*): it is not the page's to preflight
+// (6pm.com's cart API was refused for "cookie").
+func forbiddenHeader(name, v string) bool {
+	n := strings.ToLower(name)
+	switch n {
+	case "accept-charset", "accept-encoding", "access-control-request-headers", "access-control-request-method",
+		"access-control-request-private-network", "connection", "content-length", "cookie", "cookie2", "date", "dnt", "expect",
+		"host", "keep-alive", "origin", "referer", "set-cookie", "te", "trailer", "transfer-encoding", "upgrade",
+		"user-agent", "via":
+		return true
+	case "x-http-method-override", "x-http-method", "x-method-override":
+		for _, it := range strings.Split(v, ",") {
+			switch strings.ToLower(strings.Trim(it, " \t")) {
+			case "connect", "trace", "track":
+				return true
+			}
+		}
+		return false
+	}
+	return strings.HasPrefix(n, "proxy-") || strings.HasPrefix(n, "sec-")
+}
+
 func unsafeNames(hs []headerPair) []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, h := range hs {
-		if safelistedHeader(h.name, h.value) {
+		if forbiddenHeader(h.name, h.value) || safelistedHeader(h.name, h.value) {
 			continue
 		}
 		n := strings.ToLower(h.name)
@@ -281,7 +308,10 @@ type preflightEntry struct {
 const preflightCacheMax = 4096
 
 // preflighting sends a request's preflight before it, when it needs one.
-type preflighting struct{ next http.RoundTripper }
+type preflighting struct {
+	next http.RoundTripper
+	log  *slog.Logger // refusals, at debug
+}
 
 func (p preflighting) RoundTrip(req *http.Request) (*http.Response, error) {
 	need, ok := req.Context().Value(preflightKey{}).(preflightNeed)
@@ -323,6 +353,12 @@ func (p preflighting) RoundTrip(req *http.Request) (*http.Response, error) {
 	a, passed := preflightResult(resp.StatusCode, resp.Header.Values("Access-Control-Allow-Origin"), resp.Header.Values("Access-Control-Allow-Credentials"),
 		resp.Header.Values("Access-Control-Allow-Methods"), resp.Header.Values("Access-Control-Allow-Headers"), need.origin, need.cred, need.method, need.unsafe)
 	if !passed {
+		if l := p.log; l != nil {
+			l.Debug("preflight refused", "target", req.URL.Redacted(), "origin", need.origin, "cred", need.cred, "method", need.method,
+				"headers", need.headers, "status", resp.StatusCode, "acao", resp.Header.Values("Access-Control-Allow-Origin"),
+				"acac", resp.Header.Values("Access-Control-Allow-Credentials"), "acam", resp.Header.Values("Access-Control-Allow-Methods"),
+				"acah", resp.Header.Values("Access-Control-Allow-Headers"))
+		}
 		return nil, errCORS
 	}
 	if age := maxAge(resp.Header.Get("Access-Control-Max-Age"), len(resp.Header.Values("Access-Control-Max-Age")) > 0); age > 0 {

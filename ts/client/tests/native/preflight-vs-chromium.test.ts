@@ -34,6 +34,8 @@ const SCRIPT = `
 window.out = (async () => {
   const other = "OTHER";
   const out = {};
+  // the browser then carries a Cookie header of its own (to the proxy: its channel)
+  document.cookie = "z=1; path=/";
   const f = async (c, q, init) => { try { const r = await fetch(other + "/api?c=" + c + (q || ""), init); out[c] = r.status; } catch (e) { out[c] = e.name; } };
   await f("simple", "", { method: "POST", body: "x" });
   await f("put", "", { method: "PUT" });
@@ -57,11 +59,24 @@ window.out = (async () => {
   await f("cache1", "&ma=60", { method: "PUT" }); await f("cache1", "&ma=60", { method: "PUT" });
   await f("cache0", "&ma=0", { method: "PUT" }); await f("cache0", "&ma=0", { method: "PUT" });
   await f("cacheHdr", "&ma=60&ah=x-foo,x-bar", { method: "POST", headers: { "X-Foo": "1" } }); await f("cacheHdr", "&ma=60&ah=x-foo,x-bar", { method: "POST", headers: { "X-Bar": "1" } });
+  // forbidden request-header names the page sets: the browser drops them
+  // (6pm.com's Cookie header failed every proxied preflight)
+  await f("forbidCookie", "", { headers: { Cookie: "a=1" } });
+  await f("forbidMix", "", { method: "POST", headers: { cookie: "a=1", "X-Foo": "1" } });
+  await f("forbidMany", "", { headers: { "Sec-Foo": "1", "Proxy-Foo": "1", DNT: "1", "Accept-Charset": "x", Date: "x", "Keep-Alive": "x", Via: "x",
+    "Accept-Encoding": "x", Referer: "http://a.b/", Origin: "http://a.b", Expect: "x", TE: "x", Trailer: "x", Upgrade: "x", Cookie2: "x", "Set-Cookie": "x",
+    Connection: "x", "Content-Length": "1", "Transfer-Encoding": "x", "Access-Control-Request-Method": "x", "Access-Control-Request-Headers": "x",
+    "Access-Control-Request-Private-Network": "x", "Set-Cookie2": "x" } });
+  await f("forbidUA", "&ah=user-agent", { headers: { "User-Agent": "x" } });
+  await f("overrideBad", "&ah=x-http-method-override", { headers: { "X-HTTP-Method-Override": "CONNECT" } });
+  await f("overrideOk", "&ah=x-http-method-override", { headers: { "X-HTTP-Method-Override": "PUT" } });
+  await f("overrideList", "&ah=x-method-override", { headers: { "X-Method-Override": "get, Trace" } });
   const xhr = (c, setup, body) => new Promise((ok) => { const x = new XMLHttpRequest(); x.open("POST", other + "/api?c=" + c); setup(x); x.onloadend = () => { out[c] = x.status; ok(); }; x.send(body); });
   await xhr("xhrHdr", (x) => x.setRequestHeader("X-Foo", "1"), "data");
   await xhr("xhrUpload", (x) => { x.upload.onprogress = () => {}; }, "data");
   await xhr("xhrUploadListener", (x) => { x.upload.addEventListener("load", () => {}); }, "data");
   await xhr("xhrPlain", () => {}, "data");
+  await xhr("xhrCookie", (x) => { x.setRequestHeader("Cookie", "a=1"); x.setRequestHeader("Sec-Foo", "1"); }, "data");
   // a blob: worker's requests: its origin is its creator's (the blob URL's)
   await new Promise((ok) => {
     const src = "fetch('" + other + "/api?c=blobWorker').then((r) => postMessage(r.status), (e) => postMessage(e.name)); fetch('" + other + "/api?c=blobWorkerPut', { method: 'PUT' }).catch(() => {});";

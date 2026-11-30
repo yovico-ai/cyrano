@@ -20,7 +20,7 @@ import { rewriteCspContent } from "../../src/patches/html-rewriter";
 const bundlePath = resolve(__dirname, "../../../../go/assets/client/rewriter.js");
 const wanted = process.env.CYRANO_BROWSER === "1" && existsSync(bundlePath);
 
-type Page = { close(): Promise<void>; goto(u: string): Promise<unknown>; evaluate<T>(f: () => T | Promise<T>): Promise<T> };
+type Page = { close(): Promise<void>; goto(u: string): Promise<unknown>; evaluate<T>(f: () => T | Promise<T>): Promise<T>; on(e: "console", f: (m: { type(): string; text(): string }) => void): void };
 type Browser = { newPage(): Promise<Page>; close(): Promise<void> };
 
 describe.skipIf(!wanted)("workers in Chromium", () => {
@@ -144,9 +144,15 @@ describe.skipIf(!wanted)("workers in Chromium", () => {
     // Akamai's sensor (Walgreens, CVS, Kohl's, Gap) revokes a blob URL and
     // then makes a SharedWorker of it: natively that fails, even in the
     // same turn — the runtime must not start it (its source is still known).
+    // …logging what the native logs, once per worker: the runtime's own read
+    // of the revoked URL logged a second "Failed to load resource:
+    // net::ERR_FILE_NOT_FOUND" (Akamai on associatedbank.com, fanatics.com,
+    // cat.com).
     it("a worker made from a URL revoked in the same turn fails, as direct", async () => {
         const probe = async (url: string): Promise<unknown> => {
             const page = await browser.newPage();
+            const logged: string[] = [];
+            page.on("console", (m) => { if (m.type() === "error") logged.push(m.text()); });
             await page.goto(url);
             const r = await page.evaluate(async () => {
                 const wait = (w: Worker | SharedWorker): Promise<unknown> => new Promise((done) => {
@@ -163,13 +169,15 @@ describe.skipIf(!wanted)("workers in Chromium", () => {
                 const d = mk("postMessage('dedicated ' + typeof location.href);");
                 URL.revokeObjectURL(d);
                 const dedicated = new Worker(d);
-                return [await wait(shared), await wait(dedicated)];
+                const out = [await wait(shared), await wait(dedicated)];
+                await new Promise((ok) => setTimeout(ok, 500)); // the console's messages
+                return out;
             });
             await page.close();
-            return r;
+            return [r, logged];
         };
         const direct = await probe(`${origin}/direct/`);
-        expect(direct).toEqual(["error", "error"]);
+        expect((direct as unknown[])[0]).toEqual(["error", "error"]);
         expect(await probe(`${origin}/cyrano/https/example.com/p/`)).toEqual(direct);
     }, 60_000);
 

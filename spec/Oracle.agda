@@ -70,6 +70,7 @@
 --     out: "R" cookie string, per read; "K" scope flags expiry gen pending|- value, per known cookie
 --   cookiedate <Expires string> → {"out":"<seconds after the epoch, 0 before it>"|"none"}
 --   (jar: times in µs after the epoch; mem: in ms, as the runtime keeps them)
+--   orbdest <dest>                    → {"out":"yes"|"no"} (the proxy judges ORB for this Sec-Fetch-Dest)
 --   orbproxy <cross-origin 0|1> <redirect 0|1> <ct|"-"> <no-cors 0|1> <body> → {"out":"yes"|"no"} (the proxy fails it: ORB)
 --   sheetnosniff <same-origin 0|1> <ct|"-"> <nosniff 0|1> → {"out":"yes"|"no"} (the proxy adds nosniff)
 --   htmltail <scripting 0|1> <markup>  → {"out":"<offset>"|"none"} (where an unfinished construct at the end begins)
@@ -502,6 +503,7 @@ dispatch op args =
   else if eqStr op (toList "toolbarright") then toolbarRightReq args
   else if eqStr op (toList "cookiedate") then oneArg (λ v → cdOut (CookieDate.cookieDate v)) args
   else if eqStr op (toList "orbproxy") then orbProxyReq args
+  else if eqStr op (toList "orbdest") then oneArg (λ d → toList (if Orb.orbDest d then "yes" else "no")) args
   else if eqStr op (toList "sheetnosniff") then sheetNosniffReq args
   else if eqStr op (toList "featuresources") then oneArg (λ f → joinNL (Features.sources f)) args
   else if eqStr op (toList "featuresmap") then oneArg (Features.mapSources (λ v → fromℕ 91 ∷ v ++ fromℕ 93 ∷ [])) args

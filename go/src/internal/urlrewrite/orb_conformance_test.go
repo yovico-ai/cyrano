@@ -13,7 +13,7 @@ import (
 
 var orbTypes = []string{"-", "", "foo", ";", "text/plain", "TEXT/Plain; charset=utf-8", "application/json", "text/html", "text/xml",
 	"application/octet-stream", "application/javascript", "text/css", "text/vtt", "application/dash+xml", "application/pdf",
-	"application/zip", "text/csv", "image/png", "video/mp4", "audio/mpeg", "text/plain, application/pdf", "application/pdf, text/plain",
+	"application/zip", "text/csv", "image/png", "image/jpeg", "IMAGE/GIF", "image/foo", "image/svg+xml", "video/mp4", "audio/mpeg", "audio/foo", "text/plain, application/pdf", "application/pdf, text/plain",
 	"*/*", "application/x-protobuf", "text/event-stream"}
 
 var orbPieces = []string{" ", "\n", "\t", "\r", "\v", "<!-- c -->", "<!--", "-->", "<p", "<P>", "<!doctype html", "<!DOCTYPE HTML>",

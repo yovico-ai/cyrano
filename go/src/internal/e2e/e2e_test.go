@@ -240,6 +240,90 @@ func TestE2E_NoRuntimeWhereNoScriptRuns(t *testing.T) {
 	}
 }
 
+// TestE2E_OrbBlocksCrossOriginImages — Chromium's ORB judges an image, a
+// stylesheet, audio and video alike (spec/Orb.agda orbDest, measured): an
+// <img> of another origin answered with an HTML 404 (gzip'd here), an
+// image type with an HTML body, a PDF, a stylesheet answered with HTML —
+// blocked, a network error with nothing on the console. Through the proxy
+// they reached the page (www.local.com's images, nbclosangeles.com's Google
+// Fonts 400). A real image passes byte for byte, as sent (its encoding
+// too); a video type is never sniffed; same-origin, nothing is judged.
+func TestE2E_OrbBlocksCrossOriginImages(t *testing.T) {
+	png := append([]byte("\x89PNG\r\n\x1a\n"), bytes.Repeat([]byte{0, 1, 2, 3, 250}, 40000)...)
+	gz := func(b []byte) []byte {
+		var buf bytes.Buffer
+		w := gzip.NewWriter(&buf)
+		_, _ = w.Write(b)
+		_ = w.Close()
+		return buf.Bytes()
+	}
+	html := []byte("<!doctype html><html><body><h1>404 Not Found</h1></body></html>")
+	up := startInlineServer(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Query().Get("k") {
+		case "html404":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("Content-Encoding", "gzip")
+			w.WriteHeader(404)
+			_, _ = w.Write(gz(html))
+		case "pnghtml":
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write(html)
+		case "mp4html":
+			w.Header().Set("Content-Type", "video/mp4")
+			_, _ = w.Write(html)
+		case "pdf":
+			w.Header().Set("Content-Type", "application/pdf")
+			_, _ = w.Write([]byte("%PDF-1.4"))
+		case "css":
+			w.Header().Set("Content-Type", "text/css")
+			_, _ = io.WriteString(w, "body{color:red}")
+		case "pnggz":
+			w.Header().Set("Content-Type", "image/png")
+			w.Header().Set("Content-Encoding", "gzip")
+			_, _ = w.Write(gz(png))
+		default:
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write(png)
+		}
+	})
+	proxy := startProxy(t)
+	port := up.URL[strings.LastIndex(up.URL, ":")+1:]
+	cross := "http://localhost:" + port + "/p"
+	load := func(dest, k, page string) ([]byte, http.Header, error) {
+		u := gotoURL(proxy, up.URL+"/r?k="+k)
+		if dest == "style" {
+			u = strings.Replace(u, "/cyrano/http/", "/cyrano/http!css/", 1)
+		}
+		req, _ := http.NewRequest("GET", u, nil)
+		req.Header.Set("Sec-Fetch-Dest", dest)
+		req.Header.Set("Sec-Fetch-Mode", "no-cors")
+		req.Header.Set("Referer", gotoURL(proxy, page))
+		resp, err := noCompressionClient().Do(req)
+		if err != nil {
+			return nil, nil, err
+		}
+		defer resp.Body.Close()
+		b, err := io.ReadAll(resp.Body)
+		return b, resp.Header, err
+	}
+	for _, x := range []struct{ dest, k string }{{"image", "html404"}, {"image", "pnghtml"}, {"image", "pdf"}, {"style", "html404"}, {"audio", "html404"}, {"video", "pdf"}} {
+		if _, _, err := load(x.dest, x.k, cross); err == nil {
+			t.Errorf("%s %s cross-origin: answered, want a broken connection", x.dest, x.k)
+		}
+	}
+	for _, x := range []struct{ dest, k, page string }{{"image", "html404", up.URL + "/p"}, {"video", "mp4html", cross}, {"style", "css", cross}, {"image", "png", cross}, {"image", "pnggz", cross}} {
+		if _, _, err := load(x.dest, x.k, x.page); err != nil {
+			t.Errorf("%s %s from %s: %v, want the response", x.dest, x.k, x.page, err)
+		}
+	}
+	if b, _, err := load("image", "png", cross); err != nil || !bytes.Equal(b, png) {
+		t.Errorf("image png: %d bytes, %v; want the %d sent", len(b), err, len(png))
+	}
+	if b, h, err := load("image", "pnggz", cross); err != nil || h.Get("Content-Encoding") != "gzip" || !bytes.Equal(b, gz(png)) {
+		t.Errorf("image png gzip: %d bytes, encoding %q, %v; want the gzip as sent", len(b), h.Get("Content-Encoding"), err)
+	}
+}
+
 // TestE2E_OrbBlocksCrossOriginData — a <script> to another origin is asked
 // in the page's own mode (spec/Orb.agda). No-cors (no crossorigin): a
 // response Chromium's ORB blocks (JSON here) is a network error natively,

@@ -18,6 +18,9 @@ var preflightHeaderPool = []headerPair{
 	{"content-type", "application/x-www-form-urlencoded"}, {"content-type", "text/plain\x7f"}, {"range", "bytes=0-10"}, {"range", "bytes=10-"},
 	{"range", "bytes=10-5"}, {"range", "bytes=-5"}, {"range", "bytes=1-2, 4-5"}, {"Range", "bytes =0-1"}, {"x-foo", "1"}, {"X-Alpha", "2"},
 	{"authorization", "x"}, {"x-foo", "3"}, {"accept", strings.Repeat("b", 128)}, {"accept", strings.Repeat("b", 129)},
+	// forbidden names, never the page's (6pm.com)
+	{"Cookie", "a=1"}, {"user-agent", "x"}, {"Sec-Fetch-Mode", "cors"}, {"proxy-authorization", "x"}, {"set-cookie2", "x"},
+	{"X-HTTP-Method-Override", "get, Trace"}, {"x-method-override", "PUT"}, {"x-http-method", "track"}, {"Referer", "http://a/"},
 }
 
 func TestSpecConformance_Preflight(t *testing.T) {

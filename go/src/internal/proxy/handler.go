@@ -134,7 +134,7 @@ func New(opts Options) *Handler {
 		t = upstream.NewRoundTripper(opts.SkipTLSVerify)
 	}
 	// A cross-origin request that needs a CORS preflight gets one first (preflight.go).
-	return &Handler{opts: opts, transport: preflighting{next: t}}
+	return &Handler{opts: opts, transport: preflighting{next: t, log: opts.Logger}}
 }
 
 // hopByHopHeaders are connection-scoped and must not propagate end-to-end.

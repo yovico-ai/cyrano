@@ -1800,3 +1800,15 @@ Status: closed (not ours).
 Status: open, intermittent (gate regression 2026-11-30: 3 escapes, that script). Not reproduced
 in 12 runs since (live-compare on this build and the one before, esctrace with scrolling). Next time
 it shows: the escaping request's frame and initiator (scratchpad esctrace.cjs prints both).
+
+### ORB for non-script no-cors requests (images, stylesheets)
+- (fixed 2026-11-30: spec Orb.orbDest + media; proxy peeks image/media heads; orb-vs-chromium per destination)
+- kind: page-visible difference (resource timing, console)
+- seen: 2026-11-30, top-sites walk: www.local.com (9 cross-origin `<img>`s answered 404 HTML by s47473.pcdn.co), www.nbclosangeles.com (a 400 HTML from fonts.googleapis.com/css2 for a `<link rel=stylesheet>`)
+- evidence: direct, Chromium's ORB blocks them (`net::ERR_BLOCKED_BY_ORB`, nothing on the console, the element's error event); proxied every request is same-origin, so the 404 / the MIME refusal reach the page instead: the console logs "Failed to load resource: 404" / "Refused to apply style … MIME type ('text/html')", and the resource timing entry has the 404's status and sizes. The error event is the same.
+- what it takes: spec/Orb.agda `proxyBlocks` covers scripts only (orb.go checks Sec-Fetch-Dest script, in the body rewriter where the body is buffered). Measure Chromium's ORB per destination (image, style, media, font: no-cors; ranges for media) and apply it to streamed bodies (peek the first 1024 bytes).
+
+### https://www.usccb.org/
+- kind: challenge only through the proxy (works after it), open
+- seen: 2026-11-30, runT2 (direct 200 | cyrano 403), reproduced on recheck (9445)
+- evidence: the proxy's first document request gets a 403 proof-of-work page (Varnish; it sets `X_Obolus_Proof`), solved by the page, and the reload is a 200 — the page loads. Direct Chrome and a plain curl with Chrome's User-Agent get 200 at once. Something in the proxy's request draws the challenge: compare its head (headers, order, client hints) and TLS/H2 with a direct Chrome's (`mitmprobe` one change at a time, CLAUDE.md Cloudflare).

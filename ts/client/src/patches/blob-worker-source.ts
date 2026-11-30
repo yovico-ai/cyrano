@@ -36,7 +36,7 @@ import { readDataUrl } from "../url/data-url";
 import { specifierProxifier } from "./blob-document";
 import { rewriteUrl, type Dest } from "../url/containment";
 import type { RewriteOne } from "./referrer-policy";
-import { SafeMap, SafeWeakMap, nO, nR, ncall, sIncludes, sStarts } from "../native/intrinsics";
+import { SafeMap, SafeSet, SafeWeakMap, nO, nR, ncall, sIncludes, sStarts } from "../native/intrinsics";
 import type { ClientConfig } from "../config";
 import { rewriteJsSource, defaultJsRewriteOptions } from "../js/rewriter";
 import { wrapConstructor, wrapMethod } from "../native/surface";
@@ -77,14 +77,22 @@ export function patchBlobWorkerSource(
         if (src) byUrl.set(url, src);
         return url;
     });
-    // (A URL revoked before the worker is made fails natively, even in the
-    // same turn; so does the read here — Akamai's sensor tries it.)
+    // A URL revoked before the worker is made fails natively, even in the
+    // same turn, and silently (Akamai's sensor tries it). One revoked here is
+    // not read at all: the read failed too, but logged "Failed to load
+    // resource: net::ERR_FILE_NOT_FOUND" where the native logs nothing.
+    const revoked = new SafeSet<string>();
     wrapMethod<(u: string) => void>(URLs, "revokeObjectURL", (native, self, args) => {
-        byUrl.delete(String(args[0]));
+        const u = String(args[0]);
+        byUrl.delete(u);
+        if (sStarts(u, "blob:")) {
+            if (revoked.size >= 4096) revoked.clear();
+            revoked.add(u);
+        }
         return nR.apply(native, self, args) as void;
     });
     return (url, module) => {
-        const src = byUrl.get(url) ?? readScript(targetWindow, url);
+        const src = byUrl.get(url) ?? (revoked.has(url) ? undefined : readScript(targetWindow, url));
         if (!src || !nativeCreate || !workerRuns(module, src.type)) return undefined;
         const key = `${module ? "m" : "c"} ${url}`;
         let priv = privateUrl.get(key);

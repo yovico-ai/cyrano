@@ -58,8 +58,8 @@
 --   "null" is told to it as allowing "null" with credentials
 --   (`opaqueAllowHeaders`).
 -- Then a script runs through the proxy exactly when it would natively
--- (`exact`, for anonymous; redirects aside, which ORB never judges). Not covered: range responses, other
--- destinations (images, media).
+-- (`exact`, for anonymous; redirects aside, which ORB never judges). Not covered: range responses (media),
+-- destinations other than orbDest's.
 ------------------------------------------------------------------------
 module Orb where
 
@@ -97,9 +97,12 @@ safelisted m = inS m
   ( "text/css" ∷ "text/vtt" ∷ "image/svg+xml" ∷ "application/dash+xml"
   ∷ "application/vnd.apple.mpegurl" ∷ "audio/mpegurl" ∷ "audio/x-mpegurl" ∷ "application/x-mpegurl" ∷ [])
 
--- image/…, audio/…, video/…
+-- audio/…, video/…: never sniffed. Not image/… (measured, Chromium 147,
+-- orb-vs-chromium: an image/png, image/jpeg, image/foo… whose body sniffs
+-- as HTML, JSON or XML is blocked, for every destination — www.local.com's
+-- images answered 404 HTML; through the proxy they reached the page).
 media : Str → Bool
-media m = pre (toList "image/") m ∨ pre (toList "audio/") m ∨ pre (toList "video/") m
+media m = pre (toList "audio/") m ∨ pre (toList "video/") m
   where
   pre : Str → Str → Bool
   pre [] _ = true
@@ -233,6 +236,25 @@ blocks (just ct) body with takenMime ct
 -- loaded directly).
 proxyBlocks : Bool → Bool → Maybe Str → Bool → Str → Bool
 proxyBlocks crossOrigin redirect ct noCors body = crossOrigin ∧ not redirect ∧ noCors ∧ blocks ct body
+
+-- The destinations the proxy judges so (Sec-Fetch-Dest): not scripts
+-- only. Chromium's decision is the same for a script, an image, a
+-- stylesheet, audio and video (measured: orb-vs-chromium, each element
+-- against `blocks`); an element of those it blocks gets a network error,
+-- silently (no console message), where through the proxy the response
+-- reached it — a 404's status and sizes in its timing entry, a stylesheet
+-- refused for its MIME type on the console (www.local.com,
+-- nbclosangeles.com). A no-cors fetch() is not failed by ORB (its opaque
+-- body is emptied: Fetch.agda responseType), nor judged here.
+orbDest : Str → Bool
+orbDest d = any′ ("script" ∷ "image" ∷ "style" ∷ "audio" ∷ "video" ∷ [])
+  where
+  lowerAll : Str → Str
+  lowerAll [] = []
+  lowerAll (c ∷ cs) = lowerAscii c ∷ lowerAll cs
+  any′ : List String → Bool
+  any′ [] = false
+  any′ (x ∷ xs) = eqStr (lowerAll d) (toList x) ∨ any′ xs
 
 -- A cross-origin cors-mode script response the proxy fails: the CORS
 -- check refuses it — a redirect too (Fetch's HTTP fetch checks every

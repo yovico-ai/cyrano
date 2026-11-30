@@ -158,7 +158,12 @@ async function visit(browser, url, viaProxy) {
   const page = await ctx.newPage();
   const errors = [], failed = [], escaped = [], refusedFollowed = [];
   page.on("pageerror", (e) => errors.push(String(e.message).slice(0, 600)));
-  page.on("console", (m) => { if (m.type() === "error" && !ads.namesAd(m.text()) && !ads.namesAd(m.location()?.url || "")) errors.push("console: " + m.text().slice(0, 600)); }); // cut on output: a proxied URL is longer
+  const netFails = []; // [error text, the original URL] of a request's net error the console logged
+  page.on("console", (m) => {
+    if (m.type() !== "error" || ads.namesAd(m.text()) || ads.namesAd(m.location()?.url || "")) return;
+    errors.push("console: " + m.text().slice(0, 600)); // cut on output: a proxied URL is longer
+    if (/^Failed to load resource: net::ERR_/.test(m.text())) { const u = m.location()?.url || ""; netFails.push([errors[errors.length - 1], viaProxy ? unprox(u) || u : u]); }
+  });
   page.on("requestfailed", (r) => ads.isAd(r.url()) || failed.push(`${r.failure()?.errorText} ${r.url().slice(0, 120)}`));
   // The proxy's CSP refusal redirect (spec Csp.refusalLocation), followed
   // where the browser's policy admitted it: no escape (it resolves
@@ -182,7 +187,7 @@ async function visit(browser, url, viaProxy) {
   try { dom = await page.evaluate(ads.DOM); } catch { /* none */ }
   try { p = await page.evaluate(probe); } catch (e) { navErr += " | probe: " + String(e.message).slice(0, 120); }
   await ctx.close();
-  return { status, navErr, p, errors, failed, escaped, refusedFollowed, shot, dom, masked };
+  return { status, navErr, p, errors, failed, escaped, refusedFollowed, shot, dom, masked, netFails };
 }
 
 (async () => {
@@ -232,6 +237,15 @@ async function visit(browser, url, viaProxy) {
         out.push(`  VISUAL ${pct}% of pixels differ: ${base}-{direct,proxied}.png`);
       } else out.push(`  visual: ${pct}% of pixels differ`);
     }
+    // A request the proxy fails (ORB, CORS, no such host) is a network error
+    // the console logs; the same request failing direct may log nothing
+    // (Chromium is silent on an ORB block): it is one failure, counted once,
+    // as direct's failed request.
+    {
+      const directFailed = new Set(d.failed.map((f) => f.slice(f.indexOf(" ") + 1)));
+      const same = new Set(v.netFails.filter(([, u]) => directFailed.has(u.slice(0, 120))).map(([e]) => e));
+      if (same.size) { const n = v.errors.length; v.errors = v.errors.filter((e) => !same.has(e)); out.push(`  (${n - v.errors.length} proxied net-error log${n - v.errors.length === 1 ? "" : "s"} for requests that failed direct too)`); }
+    }
     out.push(`  errors ${d.errors.length} | ${v.errors.length}   failed requests ${d.failed.length} | ${v.failed.length}   escaped the proxy: ${v.escaped.length}`);
     // Errors compared with proxied URLs read as the originals (marks and
     // policy taken out) and blob: origins dropped, so a message naming a URL
@@ -246,6 +260,10 @@ async function visit(browser, url, viaProxy) {
       // a closed connection through the proxy (ERR_EMPTY_RESPONSE) and its
       // own net error direct: page code sees the same failure.
       .replace(/net::ERR_[A-Z_]+/g, "net::ERR")
+      // A framing refusal names only the refusing response's origin, which
+      // proxied is the proxy's (proxy/frame_ancestors.go refuses for it).
+      .replace(/^(console: Refused to display )'[^']*'( in a frame because )(it set 'X-Frame-Options' to )'[^']*'/, "$1'…'$2$3'…'")
+      .replace(/^(console: Refused to display )'[^']*'( in a frame because )/, "$1'…'$2")
       // A stack's line:column are the rewritten text's (CLAUDE.md known gap):
       // the same frame, other numbers.
       .replace(/:\d+:\d+(?=\)?\s|\)?$)/gm, ":L:C")

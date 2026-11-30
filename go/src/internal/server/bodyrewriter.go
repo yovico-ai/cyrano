@@ -258,12 +258,26 @@ func makeBodyRewriter(vhost *config.VHost, proxyCfg urlrewrite.ProxyConfig, logg
 		// them there.
 		switch kind := kindOf(resp); kind {
 		case kindAsIs:
+			// What Chromium's ORB blocks of an image or media request to
+			// another origin fails here too, its body untouched otherwise
+			// (proxy/orb.go; spec/Orb.agda orbDest).
+			var head []byte
+			if proxy.OrbNeedsSniff(resp) {
+				head = orbHead(resp)
+			}
+			if proxy.OrbBlocks(resp, head) {
+				_ = resp.Body.Close()
+				return proxy.ErrOrbBlocked
+			}
 		case kindCSS:
 			body, err := readDecompressedBody(resp)
 			if err != nil {
 				logger.Warn("rewriter: read upstream CSS body failed",
 					"target", target.String(), "ct", ct, "err", err)
 				return fmt.Errorf("read upstream body: %w", err)
+			}
+			if proxy.OrbBlocks(resp, body) {
+				return proxy.ErrOrbBlocked
 			}
 			// The element's integrity, on the origin's bytes (spec/Sri.agda).
 			if proxy.SRIFails(resp, body) {
@@ -938,6 +952,31 @@ func bodyAllowed(resp *http.Response) bool {
 		return false
 	}
 	return resp.StatusCode >= 200 && resp.StatusCode != http.StatusNoContent && resp.StatusCode != http.StatusNotModified
+}
+
+// orbHead is the first OrbSniffWindow bytes of resp's body, decoded, the
+// body left to be read as it was sent (the raw bytes read put back first).
+func orbHead(resp *http.Response) []byte {
+	var raw bytes.Buffer
+	body := resp.Body
+	shadow := &http.Response{Header: resp.Header.Clone()} // decodedStream drops Content-Encoding
+	head := make([]byte, urlrewrite.OrbSniffWindow)
+	n := 0
+	if dec, err := decodedStream(shadow, io.TeeReader(body, &raw)); err == nil {
+		n, _ = io.ReadFull(dec, head)
+		// A zstd decoder holds goroutines until it is closed (zstdEnding
+		// closes it only at the end, which a head does not reach).
+		if lr, ok := dec.(lenientReader); ok {
+			if z, ok := lr.r.(*zstdEnding); ok && z.done == nil {
+				z.d.Close()
+			}
+		}
+	}
+	resp.Body = struct {
+		io.Reader
+		io.Closer
+	}{io.MultiReader(&raw, body), body}
+	return head[:n]
 }
 
 func readDecompressedBody(resp *http.Response) ([]byte, error) {

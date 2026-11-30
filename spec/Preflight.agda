@@ -109,10 +109,45 @@ insert : Str → List Str → List Str
 insert x [] = x ∷ []
 insert x (y ∷ ys) = if eqStr x y then y ∷ ys else if ltStr x y then x ∷ y ∷ ys else y ∷ insert x ys
 
--- The CORS-unsafe request-header names: lowercased, sorted, no repeats.
+-- A forbidden request-header (Fetch §2.2.2; Chromium 147, measured by
+-- preflight-vs-chromium): the browser drops it from what the page sets, so
+-- it never counts for a preflight. Through the proxy the request still
+-- carries a header of that name — the browser's own (its Cookie for the
+-- proxy's origin, User-Agent, Referer, Sec-Fetch-*) — and 6pm.com's cart
+-- API, given a Cookie header by its page, was preflighted for "cookie" and
+-- refused. Chromium keeps Set-Cookie2 (measured); a method override naming
+-- CONNECT, TRACE or TRACK, as any item of its list, is forbidden too.
+forbiddenName : Str → Bool
+forbiddenName n =
+  member n (map toList ("accept-charset" ∷ "accept-encoding" ∷ "access-control-request-headers" ∷ "access-control-request-method" ∷
+    "access-control-request-private-network" ∷ "connection" ∷ "content-length" ∷ "cookie" ∷ "cookie2" ∷ "date" ∷ "dnt" ∷ "expect" ∷
+    "host" ∷ "keep-alive" ∷ "origin" ∷ "referer" ∷ "set-cookie" ∷ "te" ∷ "trailer" ∷ "transfer-encoding" ∷ "upgrade" ∷
+    "user-agent" ∷ "via" ∷ []))
+  ∨ prefix (toList "proxy-") n ∨ prefix (toList "sec-") n
+  where
+  prefix : Str → Str → Bool
+  prefix [] _ = true
+  prefix (_ ∷ _) [] = false
+  prefix (a ∷ as) (b ∷ bs) = eqStr (a ∷ []) (b ∷ []) ∧ prefix as bs
+
+forbiddenHeader : Str → Str → Bool
+forbiddenHeader name v =
+  forbiddenName (lowerAll name) ∨ (override (lowerAll name) ∧ anyItem (splitOn (is 44) v))
+  where
+  override : Str → Bool
+  override n = member n (map toList ("x-http-method-override" ∷ "x-http-method" ∷ "x-method-override" ∷ []))
+  badMethod : Str → Bool
+  badMethod i = member (lowerAll (trimWith isOWS i)) (map toList ("connect" ∷ "trace" ∷ "track" ∷ []))
+  anyItem : List Str → Bool
+  anyItem [] = false
+  anyItem (i ∷ is′) = badMethod i ∨ anyItem is′
+
+-- The CORS-unsafe request-header names: lowercased, sorted, no repeats;
+-- the forbidden ones are not the page's.
 unsafeNames : List (Str × Str) → List Str
 unsafeNames [] = []
-unsafeNames ((n , v) ∷ hs) = if safelistedHeader n v then unsafeNames hs else insert (lowerAll n) (unsafeNames hs)
+unsafeNames ((n , v) ∷ hs) =
+  if forbiddenHeader n v ∨ safelistedHeader n v then unsafeNames hs else insert (lowerAll n) (unsafeNames hs)
 
 safelistedMethod : Str → Bool
 safelistedMethod m = eqStr m (toList "GET") ∨ eqStr m (toList "HEAD") ∨ eqStr m (toList "POST")
@@ -184,3 +219,20 @@ maxAge (just v) = byText (trimWith isOWS v)
   byText [] = 5
   byText ('-' ∷ ds@(_ ∷ _)) = if all isDigit ds then 0 else 5
   byText ds = if all isDigit ds then cap (digitsValue ds) else 5
+
+private
+  open import Relation.Binary.PropositionalEquality using (_≡_; refl)
+
+  -- 6pm.com: the page's Cookie header is not the page's to send
+  fx1 : needsPreflight (toList "GET") false ((toList "Cookie" , toList "a=1") ∷ []) ≡ false
+  fx1 = refl
+  fx2 : requestHeaders ((toList "cookie" , toList "a=1") ∷ (toList "X-Foo" , toList "1") ∷ []) ≡ toList "x-foo"
+  fx2 = refl
+  fx3 : needsPreflight (toList "GET") false ((toList "Sec-Foo" , toList "1") ∷ (toList "Proxy-X" , toList "1") ∷ []) ≡ false
+  fx3 = refl
+  fx4 : needsPreflight (toList "GET") false ((toList "Set-Cookie2" , toList "x") ∷ []) ≡ true
+  fx4 = refl
+  fx5 : needsPreflight (toList "GET") false ((toList "X-HTTP-Method-Override" , toList "get, Trace") ∷ []) ≡ false
+  fx5 = refl
+  fx6 : needsPreflight (toList "GET") false ((toList "X-HTTP-Method-Override" , toList "PUT") ∷ []) ≡ true
+  fx6 = refl

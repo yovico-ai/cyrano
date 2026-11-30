@@ -59,13 +59,39 @@ func OrbBlocks(ct string, hasCT bool, body []byte) bool {
 	if orbNeverSniffed[m] {
 		return true
 	}
-	if orbSafelisted[m] || strings.HasPrefix(m, "image/") || strings.HasPrefix(m, "audio/") || strings.HasPrefix(m, "video/") {
+	if orbSafelisted[m] || orbMedia(m) {
 		return false
 	}
 	if len(body) > OrbSniffWindow {
 		body = body[:OrbSniffWindow]
 	}
 	return orbBreaker(body) || orbHTML(body) == sniffYes || orbXML(body) == sniffYes || orbJSON(body) == sniffYes
+}
+
+// orbMedia (spec Orb.media): audio and video types are never sniffed —
+// image types are (measured: an image/png answered with HTML is blocked).
+func orbMedia(m string) bool {
+	return strings.HasPrefix(m, "audio/") || strings.HasPrefix(m, "video/")
+}
+
+// OrbNeedsBody reports whether OrbBlocks's answer depends on the body
+// (false: it is decided by the Content-Type alone).
+func OrbNeedsBody(ct string, hasCT bool) bool {
+	if !hasCT {
+		return false
+	}
+	m, ok := TakenMime(ct)
+	return ok && !orbNeverSniffed[m] && !orbSafelisted[m] && !orbMedia(m)
+}
+
+// OrbDest is spec Orb.orbDest: the Sec-Fetch-Dest values the proxy judges
+// by ORB — Chromium decides alike for these (measured).
+func OrbDest(d string) bool {
+	switch strings.ToLower(d) {
+	case "script", "image", "style", "audio", "video":
+		return true
+	}
+	return false
 }
 
 // ProxyOrbBlocks: the proxy fails the response (spec Orb.proxyBlocks) —

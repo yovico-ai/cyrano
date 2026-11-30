@@ -156,9 +156,13 @@ one goes by Sec-Fetch-Dest (a prefetch for no destination — `<link
 rel=prefetch>`, Sec-Purpose: prefetch — as a document: Chrome navigates
 from it; Disposition.agda judgedDest, togaze.com); a fetch() of the same file gets the origin's
 bytes under a different URL, so the browser's cache never hands a script
-the data copy. Unwrap ignores the marks. A cross-origin script response
-Chromium's ORB blocks (JSON, HTML, PDF… — spec/Orb.agda, checked against
-Chromium) is failed by the proxy when the script was asked in no-cors mode
+the data copy. Unwrap ignores the marks. A cross-origin script, image,
+stylesheet, audio or video response Chromium's ORB blocks (JSON, HTML,
+PDF…; an image type too, by its body — spec/Orb.agda blocks, orbDest,
+checked against Chromium per destination) is failed by the proxy when
+asked in no-cors mode (an image or media body peeked — its first 1024
+bytes decoded — and passed on as sent; a range response not judged:
+www.local.com's images answered 404 HTML showed their 404 to the page)
 (the page's own: a missing crossorigin stays missing), whatever
 Access-Control-Allow-Origin it carries, and is not a redirect (adform's 301
 has an HTML body; the browser follows it); a cors-mode one (crossorigin, a
@@ -587,7 +591,12 @@ Use-As-Dictionary gains `, type=crn`, which Chromium does not register). TLS res
   with upload listeners): a cross-origin request that needs one gets
   Chrome's OPTIONS first — its headers and order, no cookies or client
   hints — and is never sent when it fails; passed ones cached per session
-  by Max-Age (`preflight-vs-chromium`, plain and TLS). A blob: worker's
+  by Max-Age (`preflight-vs-chromium`, plain and TLS). A forbidden
+  request-header name the page sets (Cookie, User-Agent, Referer, Sec-*,
+  Proxy-*…: Chromium's list, measured; Set-Cookie2 is not one) is dropped by
+  the browser and never counts: the request still carried one by that name,
+  the browser's own, and 6pm.com's cart API was preflighted for "cookie" and
+  refused (Preflight.forbiddenHeader). A blob: worker's
   requests name the origin inside its URL (they had no Origin, no preflight). A refusal the origin
   answered (CORS, ORB, preflight) is a network error the browser does not
   resend (over HTTP/1.1 Chrome retried a reused connection closed with
@@ -978,7 +987,10 @@ Use-As-Dictionary gains `, type=crn`, which Chromium does not register). TLS res
   ones as written (Chromium resolves those against the document's base,
   measured — held proxied) — its fonts and imports loaded from their
   origins (business.facebook.com, betpawa.ug; `data-stylesheet-vs-chromium`,
-  Go `TestE2E_DataStylesheetRewritten`); a worker
+  Go `TestE2E_DataStylesheetRewritten`); a blob: URL the
+  page revoked is not read for a worker (the native fails it, as directly;
+  the runtime's read logged a second ERR_FILE_NOT_FOUND: Akamai's sensor on
+  associatedbank.com — `workers-vs-chromium`); a worker
   made inside a worker gets the runtime as one made in a window (blob: /
   data: source rewritten; douyin.com's decoders; `nested-worker-vs-chromium`). The
   `Speculation-Rules` header's rule-set URLs are proxified

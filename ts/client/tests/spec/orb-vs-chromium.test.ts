@@ -20,7 +20,10 @@ import { OracleClient, locateOracle } from "./oracle-client";
 const located = locateOracle();
 const wanted = process.env.CYRANO_BROWSER === "1";
 
-type Page = { goto(u: string): Promise<unknown>; evaluate<T, A>(f: (a: A) => T | Promise<T>, a: A): Promise<T>; close(): Promise<void> };
+type Page = {
+    goto(u: string): Promise<unknown>; evaluate<T, A>(f: (a: A) => T | Promise<T>, a: A): Promise<T>; close(): Promise<void>;
+    on(e: "requestfailed", f: (r: { url(): string; failure(): { errorText: string } | null }) => void): void;
+};
 type Browser = { newPage(): Promise<Page>; close(): Promise<void> };
 
 // null: no Content-Type header.
@@ -145,5 +148,58 @@ describe.skipIf(!wanted || located.skip !== "")("ORB of cross-origin scripts: th
         }
         expect(bad).toEqual([]);
         expect(blocked).toBeGreaterThan(200); // the check decided something
+    }, 600_000);
+
+    // Not scripts only (spec Orb.orbDest): Chromium decides alike for an
+    // image, a stylesheet, audio and video — and sniffs image types (an
+    // image/png answered with HTML is blocked: www.local.com's 404 pages
+    // reached the page through the proxy). Which requests ORB blocked is
+    // read off the network (ERR_BLOCKED_BY_ORB: the elements' error events
+    // do not tell, these bodies being no image).
+    it("images, stylesheets and media: blocked as the spec says", async () => {
+        const DESTS = ["image", "style", "audio", "video"];
+        for (const d of [...DESTS, "script"]) expect(await oracle.ask("orbdest", [d])).toBe("yes");
+        for (const d of ["empty", "font", "document", "iframe", "track"]) expect(await oracle.ask("orbdest", [d])).toBe("no");
+        const types: (string | null)[] = [...TYPES, "image/png", "image/jpeg", "IMAGE/GIF", "image/foo", "image/svg+xml", "video/mp4", "audio/mpeg", "audio/foo"];
+        const bodies = FIXED.slice(0, 60);
+        const cases: { t: string | null; b: number }[] = [];
+        for (const t of types) for (let b = 0; b < bodies.length; b++) cases.push({ t, b: BODIES.indexOf(bodies[b]!) });
+        const page = await browser.newPage();
+        const blockedUrls = new Set<string>();
+        page.on("requestfailed", (r) => { if (/BLOCKED_BY_ORB/.test(r.failure()?.errorText ?? "")) blockedUrls.add(r.url()); });
+        await page.goto(`http://127.0.0.1:${port}/`);
+        const urls = cases.map((c, i) => `http://localhost:${port}/s?${c.t === null ? "" : `t=${encodeURIComponent(c.t)}&`}b=${c.b}&ns=0&i=${i}`);
+        await page.evaluate(async (us: string[]) => {
+            const one = (u: string, d: string): Promise<void> => new Promise((done) => {
+                // (a media element's player released: Chromium caps them per page)
+                const fin = (): void => { if (e instanceof HTMLMediaElement) { e.removeAttribute("src"); e.load(); } e.remove(); done(); };
+                let e: HTMLElement;
+                if (d === "image") { const i = new Image(); i.src = u; e = i; }
+                else if (d === "style") { const l = document.createElement("link"); l.rel = "stylesheet"; l.href = u; e = l; document.head.appendChild(l); }
+                else { const m = document.createElement(d) as HTMLMediaElement; m.preload = "auto"; m.src = u; e = m; document.body.appendChild(m); m.onloadeddata = fin; }
+                (e as HTMLElement & { onload: unknown }).onload = fin;
+                e.onerror = fin;
+                setTimeout(fin, 3000);
+            });
+            for (const d of ["image", "style", "audio", "video"]) {
+                const n = d === "audio" || d === "video" ? 12 : 100;
+                for (let i = 0; i < us.length; i += n) await Promise.all(us.slice(i, i + n).map((u) => one(u + "&d=" + d, d)));
+            }
+            await new Promise((r) => setTimeout(r, 300));
+        }, urls);
+        await page.close();
+        const bad: string[] = [];
+        let blocked = 0;
+        for (let i = 0; i < cases.length; i++) {
+            const c = cases[i]!;
+            const spec = (await oracle.ask("orbblocks", [c.t === null ? "-" : c.t, BODIES[c.b]!])) === "yes";
+            for (const d of DESTS) {
+                const got = blockedUrls.has(urls[i] + "&d=" + d);
+                if (got) blocked++;
+                if (got !== spec) bad.push(`${d} ${JSON.stringify(c.t)} ${JSON.stringify(BODIES[c.b]!.slice(0, 40))}: Chromium ${got ? "blocks" : "does not"}, spec ${spec ? "blocks" : "does not"}`);
+            }
+        }
+        expect(bad).toEqual([]);
+        expect(blocked).toBeGreaterThan(400);
     }, 600_000);
 });
