@@ -2252,5 +2252,33 @@
   "from": "triage",
   "seen": "2026-11-30T09:10",
   "how": "assist"
+ },
+ {
+  "url": "https://www.adorama.com/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T17:55",
+  "how": "assist"
+ },
+ {
+  "url": "https://dblp.uni-trier.de/",
+  "why": "direct: empty 202 (an interstitial); proxied: empty 202 (an interstitial)",
+  "from": "live-compare",
+  "seen": "2026-11-30T17:56",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.topcashback.co.uk/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T17:58",
+  "how": "assist"
+ },
+ {
+  "url": "https://flatmates.com.au/",
+  "why": "direct: refused (429); proxied: refused (429)",
+  "from": "live-compare",
+  "seen": "2026-11-30T18:09",
+  "how": "assist"
  }
 ]
