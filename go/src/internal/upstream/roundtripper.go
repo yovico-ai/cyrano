@@ -267,7 +267,7 @@ func (rt *RoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 	// A chain the server sent short: complete it from AIA, as Chrome does,
 	// and try once more (a request with a body too, when none of it was sent:
 	// bigotires' POSTs to metrics.kmsmep.com failed with "unknown authority").
-	if err != nil && !rt.skipVerify && (body == nil || body.n == 0) && rt.aiaFor(sessionID).complete(err) {
+	if err != nil && !rt.skipVerify && (body == nil || body.n == 0) && rt.aiaFor(sessionID).complete(err, net.JoinHostPort(hostname, strconv.Itoa(port))) {
 		rt.dropClients(sessionID)
 		if client, err = rt.clientFor(clientKey, profile); err != nil {
 			return nil, err

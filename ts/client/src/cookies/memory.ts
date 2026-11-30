@@ -31,6 +31,15 @@ interface Memory {
     slots: number;
     /** Who hears of a change (each window's cookieStore: its change events). */
     listeners: ((ch: Change) => void)[];
+    /**
+     * The browser's jar as last absorbed, and its old-form cookies: a read
+     * that finds the very same jar has nothing to take from it (absorbing
+     * an entry again changes nothing). Dropped whenever memory changes by
+     * another route (a write here, or from another tab), so a read never
+     * skips what it would otherwise do.
+     */
+    lastJar: string | null;
+    lastLegacy: StoredCookie[];
 }
 
 /** A slot's size, short of a cookie's 4096 (name and value). */
@@ -44,7 +53,7 @@ const OUTBOX_LIFE = 86400;
 function memory(win: Window): Memory {
     return sharedData<Memory>("cookieMemory", () => {
         const m: Memory = { known: [], seq: Math.floor(Math.random() * 1000), channel: null,
-            tab: Math.floor(Math.random() * 0x7fffffff).toString(36) + Date.now().toString(36), pending: [], slots: 0, listeners: [] };
+            tab: Math.floor(Math.random() * 0x7fffffff).toString(36) + Date.now().toString(36), pending: [], slots: 0, listeners: [], lastJar: null, lastLegacy: [] };
         const BC = (win as unknown as { BroadcastChannel?: typeof BroadcastChannel }).BroadcastChannel;
         try {
             if (BC) {
@@ -53,7 +62,7 @@ function memory(win: Window): Memory {
                     const d = e.data as { n?: unknown; v?: unknown } | null;
                     if (!d || typeof d.n !== "string" || typeof d.v !== "string") return;
                     const o = unchan(false, d.n, d.v);
-                    if (o) { write(m.known, o.change, o.n); notify(m, o.change); }
+                    if (o) { m.lastJar = null; write(m.known, o.change, o.n); notify(m, o.change); }
                 };
                 m.channel = ch;
             }
@@ -143,7 +152,9 @@ export function takeSnapshot(win: Window, url: URL, ck: { g: number; e: string[]
         const o = unchan(true, String(ck.e[i]), String(ck.e[i + 1]));
         if (o && o.applied !== null) entries.push({ change: o.change, n: o.n, applied: o.applied });
     }
-    snapshot(memory(win).known, url, ck.g, entries, cookieCtxOf(win));
+    const m = memory(win);
+    m.lastJar = null;
+    snapshot(m.known, url, ck.g, entries, cookieCtxOf(win));
 }
 
 /**
@@ -154,7 +165,9 @@ export function takeSnapshot(win: Window, url: URL, ck: { g: number; e: string[]
 export function absorbInbox(win: Window, access: CookieAccess): StoredCookie[] {
     const m = memory(win);
     const jar = access.get();
+    if (jar === m.lastJar) return m.lastLegacy;
     const legacy = jarCookies(jar);
+    let rewrote = false;
     for (const [n, v] of pairs(jar)) {
         if (sStarts(n, INBOX)) {
             const o = unchan(true, n, v);
@@ -171,9 +184,11 @@ export function absorbInbox(win: Window, access: CookieAccess): StoredCookie[] {
             ack(m.known, a, Number(v.slice(bang + 1)));
             const before = m.pending.length;
             m.pending = m.pending.filter((p) => p[2] > a);
-            if (m.pending.length !== before) writeSlots(m, access);
+            if (m.pending.length !== before) { writeSlots(m, access); rewrote = true; }
         }
     }
+    m.lastJar = rewrote ? null : jar; // the slots rewritten: the jar is not this one any more
+    m.lastLegacy = legacy;
     return legacy;
 }
 
@@ -188,6 +203,7 @@ export function liveCookies(win: Window, legacy: StoredCookie[]): StoredCookie[]
 /** A script's write: to memory, to the outbox, to the other tabs. */
 export function writeCookie(win: Window, access: CookieAccess, ch: Change, legacy: StoredCookie[]): void {
     const m = memory(win);
+    m.lastJar = null;
     const id = Date.now() * 1000 + (m.seq++ % 1000);
     write(m.known, ch, id);
     // Chromium's site limit, at once (spec CookieJar memEvict; the server's jar applies it to what it holds).

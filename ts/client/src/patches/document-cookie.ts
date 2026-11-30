@@ -108,7 +108,9 @@ export function patchDocumentCookie(targetWindow: Window, baseUrl: () => URL, on
                     if (d?.get && d.get !== wrappedGet()) return ncall(d.get as (this: unknown) => string, self);
                     return ncall(nativeGet, self);
                 }
-                ncall(nativeGet, self); // a document that may not read cookies throws here, as natively
+                // One read of the browser's jar: absorbInbox's. A document that
+                // may not read cookies throws there, the native's own error
+                // (snapshotFirst before it only takes the document's snapshot).
                 snapshotFirst(targetWindow, baseUrl());
                 const legacy = absorbInbox(targetWindow, access(self));
                 const cx = cookieCtxOf(targetWindow);

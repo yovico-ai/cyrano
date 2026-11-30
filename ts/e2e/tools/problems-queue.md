@@ -1711,3 +1711,13 @@ BroadcastChannel across sites, window.name across a cross-site navigation, perf 
   to a line without the preamble.
 - securitypolicyviolation `sourceFile` names rewriter.js when the insertion went through the runtime
   (ecosia: direct names px.mountain.com/st).
+
+## Runtime cost per frame (2026-11-29, from the foxnews profile)
+- An empty iframe costs ~11–13 ms through the proxy vs ~3 ms direct (local bench: 50 frames, plain
+  Chrome; scratch framebench/ + fb.cjs, fbprof.cjs). Ad-heavy pages insert 100+ frames: ~1 s of main thread.
+- ~4–5 ms of it is inherent to patching eagerly: Blink creates a window's interface objects on first
+  touch (plain Chrome: touching 120 interfaces +2.7 ms, reading 120 prototypes' descriptors +4.4 ms).
+- ~2.2 ms is the stand-in machinery (standIn / defineLike / maskAs: a new function, 4 descriptor
+  operations and a cross-realm setPrototypeOf per wrapped member). Candidate for a focused optimization.
+- Cookie path fixed separately: one native jar read per page read (was two), and an unchanged jar is
+  not re-absorbed (absorbInbox / unchan / stateOf 130 ms → ~15 ms per 8 s of foxnews).

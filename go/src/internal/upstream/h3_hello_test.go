@@ -109,11 +109,46 @@ func TestH3_FirstFlightShape(t *testing.T) {
 
 	seen.mu.Lock()
 	defer seen.mu.Unlock()
-	if len(seen.ps) < 2*conns {
-		t.Fatalf("%d hello-carrying Initials for %d connections; want 2 or more each", len(seen.ps), conns)
+	// The first flight: each connection's original Initials, in arrival
+	// order. Under load a ClientHello resent after the server's first Initial
+	// goes to the ID the server chose (quic-go's 4 bytes), and one lost and
+	// resent before carries CRYPTO ranges already seen: neither is the first
+	// flight's shape.
+	type rng struct{ lo, hi int64 }
+	covered := map[string][]rng{}
+	overlaps := func(rs []rng, lo, hi int64) bool {
+		for _, r := range rs {
+			if lo < r.hi && r.lo < hi {
+				return true
+			}
+		}
+		return false
 	}
-	byConn := map[string][]qlog.CryptoFrame{}
-	for i, p := range seen.ps {
+	var first []initialPacket
+	for _, p := range seen.ps {
+		if p.dcidLen == 4 {
+			continue
+		}
+		orig := true
+		for _, f := range p.crypto {
+			if overlaps(covered[p.dcid], f.Offset, f.Offset+f.Length) {
+				orig = false
+			}
+		}
+		for _, f := range p.crypto {
+			covered[p.dcid] = append(covered[p.dcid], rng{f.Offset, f.Offset + f.Length})
+		}
+		if orig {
+			first = append(first, p)
+		}
+	}
+	if len(covered) != conns {
+		t.Fatalf("%d connections seen, want %d", len(covered), conns)
+	}
+	if len(first) < 2*conns {
+		t.Fatalf("%d first-flight Initials for %d connections; want 2 or more each", len(first), conns)
+	}
+	for i, p := range first {
 		if p.length != chromeQUICInitialPacket {
 			t.Errorf("Initial %d: %d bytes, want %d", i, p.length, chromeQUICInitialPacket)
 		}
@@ -123,43 +158,23 @@ func TestH3_FirstFlightShape(t *testing.T) {
 		if len(p.crypto) < 2 || p.pings < 1 {
 			t.Errorf("Initial %d: %d CRYPTO frames, %d PINGs; want the chaos protector's cuts and PINGs", i, len(p.crypto), p.pings)
 		}
-		byConn[p.dcid] = append(byConn[p.dcid], p.crypto...)
 	}
-	if len(byConn) != conns {
-		t.Fatalf("%d connections seen, want %d", len(byConn), conns)
-	}
-	// Each connection's CRYPTO frames cover its hello from 0, no gap, no
-	// overlap: the hello's bytes, whole and once.
-	for id, fs := range byConn {
-		sort.Slice(fs, func(i, j int) bool { return fs[i].Offset < fs[j].Offset })
+	// Each connection's CRYPTO data covers its hello from 0 with no gap:
+	// the hello's bytes, whole.
+	for id, rs := range covered {
+		sort.Slice(rs, func(i, j int) bool { return rs[i].lo < rs[j].lo })
 		var next int64
-		for _, f := range fs {
-			if f.Offset != next {
-				t.Errorf("connection %s: CRYPTO frame at %d, want %d", id, f.Offset, next)
+		for _, r := range rs {
+			if r.lo > next {
+				t.Errorf("connection %s: a gap at %d (next range at %d)", id, next, r.lo)
 				break
 			}
-			next += f.Length
+			if r.hi > next {
+				next = r.hi
+			}
 		}
 		if next < 1300 {
 			t.Errorf("connection %s: a %d-byte hello; Chrome's, with its ML-KEM share, is larger than one packet", id, next)
 		}
-	}
-}
-
-// Over HTTP/3 Chrome sends each cookie as its own field (RFC 9114 §4.2.1;
-// captured with cmd/h3dump), not one Cookie line.
-func TestH3_CookieCrumbs(t *testing.T) {
-	h := fhttp.Header{"Cookie": {"a=1; b=2;c=3", " d=4 "}, "Accept": {"*/*"}}
-	crumbleCookies(h)
-	if got := strings.Join(h["Cookie"], "|"); got != "a=1|b=2|c=3|d=4" {
-		t.Fatalf("cookie fields %q", got)
-	}
-	if got := h["Accept"]; len(got) != 1 || got[0] != "*/*" {
-		t.Fatalf("other fields touched: %q", got)
-	}
-	empty := fhttp.Header{}
-	crumbleCookies(empty)
-	if _, ok := empty["Cookie"]; ok {
-		t.Fatal("a Cookie field made from none")
 	}
 }

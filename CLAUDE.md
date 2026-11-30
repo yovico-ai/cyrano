@@ -1227,7 +1227,11 @@ Use-As-Dictionary gains `, type=crn`, which Chromium does not register). TLS res
   server sends short is completed from the certificate's AIA (CA Issuers),
   as Chrome does, up the chain (at most 4 fetches: Let's Encrypt's
   Generation Y takes two): accepted only once the leaf verifies to a system
-  root through what was fetched, and the request is tried once more (`upstream/aia.go`; per session, like the clients).
+  root through what was fetched — and, where needed, the intermediates the
+  server sent, as Chrome's path builder uses them (pmkisan.gov.in sends a
+  cross-signed root beside the wrong issuer;
+  `TestAIA_CompletesWithTheServersIntermediates`) — and the request is tried
+  once more (`upstream/aia.go`; per session, like the clients).
 - **Publisher harness**: direct vs proxied (TLS instance) per site — ad
   requests, filled ad frames, escapes, page errors; ad auctions vary run to
   run, so compare over several runs.

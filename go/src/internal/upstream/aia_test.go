@@ -93,7 +93,7 @@ func TestAIA_CompletesAShortChain(t *testing.T) {
 	if failure(leaf.cert) == nil {
 		t.Fatal("the short chain verified without the intermediate")
 	}
-	if !a.complete(failure(leaf.cert)) {
+	if !a.complete(failure(leaf.cert), "") {
 		t.Fatal("the intermediate was not accepted")
 	}
 	if _, err := leaf.cert.Verify(x509.VerifyOptions{Roots: a.pool(), DNSName: "site.example"}); err != nil {
@@ -101,16 +101,16 @@ func TestAIA_CompletesAShortChain(t *testing.T) {
 	}
 	// A request that failed alongside the first: its issuer is already in
 	// the pool (its URL already fetched) — it is told to try again too.
-	if !a.complete(failure(leaf.cert)) || fetches["/inter.crt"] != 1 {
+	if !a.complete(failure(leaf.cert), "") || fetches["/inter.crt"] != 1 {
 		t.Fatalf("a parallel failure was not completed from the pool (fetches %d)", fetches["/inter.crt"])
 	}
-	if a.complete(failure(strayLeaf.cert)) {
+	if a.complete(failure(strayLeaf.cert), "") {
 		t.Fatal("an issuer that chains to no root was accepted")
 	}
-	if a.complete(failure(strayLeaf.cert)) || fetches["/stray.crt"] != 1 {
+	if a.complete(failure(strayLeaf.cert), "") || fetches["/stray.crt"] != 1 {
 		t.Fatalf("a refused URL was fetched again: %d", fetches["/stray.crt"])
 	}
-	if a.complete(errFake{}) {
+	if a.complete(errFake{}, "") {
 		t.Fatal("another error was taken for an unknown authority")
 	}
 }
@@ -159,8 +159,79 @@ func TestAIA_CompletesTwoHops(t *testing.T) {
 	if err == nil {
 		t.Fatal("the short chain verified without its intermediates")
 	}
-	if !a.complete(err) {
+	if !a.complete(err, "") {
 		t.Fatal("the two-hop chain was not completed")
+	}
+	if _, err := leaf.cert.Verify(x509.VerifyOptions{Roots: a.pool(), DNSName: "site.example"}); err != nil {
+		t.Fatalf("the leaf does not verify with the completed pool: %v", err)
+	}
+}
+
+// The server sends the wrong intermediates for its leaf, but one of them is
+// on the path: pmkisan.gov.in sends GoDaddy's G2 chain and "GoDaddy TLS Root
+// CA - R1" cross-signed by G2, for a leaf issued by "R1v1" (its AIA). R1v1's
+// own AIA serves a self-signed R1 no root store has. The path is leaf → R1v1
+// (fetched) → R1 (cross-signed, as the server sent it) → G2 (a root), which
+// Chrome's path builder finds; completed from the fetched certificates
+// alone, it was not, and every request failed "unknown authority".
+func TestAIA_CompletesWithTheServersIntermediates(t *testing.T) {
+	g2 := mkCert(t, caTmpl(1, "Go Daddy Root G2"), nil)
+	r1Self := mkCert(t, caTmpl(2, "GoDaddy TLS Root CA - R1"), nil)
+	r1Cross := &testCA{key: r1Self.key}
+	{
+		der, err := x509.CreateCertificate(rand.Reader, caTmpl(3, "GoDaddy TLS Root CA - R1"), g2.cert, &r1Self.key.PublicKey, g2.key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r1Cross.cert, err = x509.ParseCertificate(der); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var srvURL string
+	var r1v1Raw []byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/r1v1.crt":
+			_, _ = w.Write(r1v1Raw)
+		case "/r1.crt":
+			_, _ = w.Write(r1Self.cert.Raw) // self-signed: no root store has it
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	srvURL = srv.URL
+	r1v1T := caTmpl(4, "R1v1")
+	r1v1T.IssuingCertificateURL = []string{srvURL + "/r1.crt"}
+	r1v1 := mkCert(t, r1v1T, r1Self) // signed by R1's key: verifies under the cross-signed R1 too
+	r1v1Raw = r1v1.cert.Raw
+	leaf := mkCert(t, &x509.Certificate{
+		SerialNumber: big.NewInt(10), Subject: pkix.Name{CommonName: "site.example"}, DNSNames: []string{"site.example"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
+		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		IssuingCertificateURL: []string{srvURL + "/r1v1.crt"},
+	}, r1v1)
+
+	roots := x509.NewCertPool()
+	roots.AddCert(g2.cert)
+	sent := []*x509.Certificate{r1Cross.cert} // what the server sent besides its leaf
+	inters := x509.NewCertPool()
+	for _, c := range sent {
+		inters.AddCert(c)
+	}
+	_, err := leaf.cert.Verify(x509.VerifyOptions{Roots: roots, Intermediates: inters, DNSName: "site.example"})
+	if err == nil {
+		t.Fatal("verified without R1v1")
+	}
+	a := newAIAState()
+	a.sysPool = func() (*x509.CertPool, error) { return roots.Clone(), nil }
+	asked := ""
+	a.sentChain = func(addr string) []*x509.Certificate { asked = addr; return sent }
+	if !a.complete(err, "site.example:443") {
+		t.Fatal("the chain through the server's cross-signed certificate was not completed")
+	}
+	if asked != "site.example:443" {
+		t.Fatalf("the server's chain was asked of %q", asked)
 	}
 	if _, err := leaf.cert.Verify(x509.VerifyOptions{Roots: a.pool(), DNSName: "site.example"}); err != nil {
 		t.Fatalf("the leaf does not verify with the completed pool: %v", err)

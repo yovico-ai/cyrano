@@ -1,10 +1,12 @@
 package upstream
 
 import (
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"sync"
 	"time"
@@ -34,13 +36,17 @@ type aiaState struct {
 	roots      *x509.CertPool               // system roots plus the intermediates accepted; nil: the system's
 	tried      map[string]*x509.Certificate // AIA URLs fetched → what they served (nil: nothing usable)
 	fetch      func(string) ([]byte, error)
-	sysPool    func() (*x509.CertPool, error)
+	// sentChain: the certificates a server sends after its leaf (one TLS
+	// dial, verifying nothing), as untrusted intermediates for the path.
+	sentChain func(addr string) []*x509.Certificate
+	sysPool   func() (*x509.CertPool, error)
 }
 
 func newAIAState() *aiaState {
 	client := &http.Client{Timeout: 10 * time.Second}
 	return &aiaState{
-		tried: map[string]*x509.Certificate{},
+		tried:     map[string]*x509.Certificate{},
+		sentChain: serverIntermediates,
 		fetch: func(u string) ([]byte, error) {
 			resp, err := client.Get(u)
 			if err != nil {
@@ -67,8 +73,11 @@ func (a *aiaState) pool() *x509.CertPool {
 }
 
 // complete reports whether err is an unknown-authority failure whose missing
-// issuer it could fetch and accept; the pool then holds it.
-func (a *aiaState) complete(err error) bool {
+// issuer it could fetch and accept; the pool then holds it. addr is the
+// server's (host:port): the path may go through intermediates it sent (a
+// cross-signed root beside the wrong issuer: pmkisan.gov.in), which Chrome's
+// path builder uses with what it fetches; they stay untrusted intermediates.
+func (a *aiaState) complete(err error, addr string) bool {
 	var ua x509.UnknownAuthorityError
 	if !errors.As(err, &ua) || ua.Cert == nil {
 		return false
@@ -94,6 +103,21 @@ func (a *aiaState) complete(err error) bool {
 	// ISRG Root X1 takes two fetches).
 	inter := x509.NewCertPool()
 	var fetched []*x509.Certificate
+	sentAdded := false
+	verifies := func() bool {
+		if _, verr := leaf.Verify(x509.VerifyOptions{Roots: sys, Intermediates: inter, KeyUsages: anyUsage}); verr == nil {
+			return true
+		}
+		if sentAdded || addr == "" || a.sentChain == nil {
+			return false
+		}
+		sentAdded = true
+		for _, c := range a.sentChain(addr) {
+			inter.AddCert(c)
+		}
+		_, verr := leaf.Verify(x509.VerifyOptions{Roots: sys, Intermediates: inter, KeyUsages: anyUsage})
+		return verr == nil
+	}
 	for cur, hop := leaf, 0; hop < aiaHops; hop++ {
 		issuer := a.issuerOf(cur)
 		if issuer == nil {
@@ -101,7 +125,7 @@ func (a *aiaState) complete(err error) bool {
 		}
 		fetched = append(fetched, issuer)
 		inter.AddCert(issuer)
-		if _, verr := leaf.Verify(x509.VerifyOptions{Roots: sys, Intermediates: inter, KeyUsages: anyUsage}); verr == nil {
+		if verifies() {
 			a.mu.Lock()
 			if a.roots == nil {
 				a.roots = sys.Clone()
@@ -153,4 +177,25 @@ func parseIssuer(raw []byte) *x509.Certificate {
 		}
 	}
 	return nil
+}
+
+// serverIntermediates is what a server sends after its leaf: one TLS dial
+// that verifies nothing (the certificates are only candidates for the path
+// a root must still end).
+func serverIntermediates(addr string) []*x509.Certificate {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return nil
+	}
+	d := &net.Dialer{Timeout: 5 * time.Second}
+	c, err := tls.DialWithDialer(d, "tcp", addr, &tls.Config{ServerName: host, InsecureSkipVerify: true})
+	if err != nil {
+		return nil
+	}
+	defer c.Close()
+	certs := c.ConnectionState().PeerCertificates
+	if len(certs) < 2 {
+		return nil
+	}
+	return certs[1:]
 }

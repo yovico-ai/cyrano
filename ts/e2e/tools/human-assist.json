@@ -1316,11 +1316,11 @@
  },
  {
   "url": "https://www.rugerforum.net/",
-  "why": "direct: empty 202 (an interstitial); proxied: empty 202 (an interstitial)",
+  "why": "direct: empty 202 (an interstitial)",
   "from": "live-compare",
-  "seen": "2026-11-30T00:32",
+  "seen": "2026-11-30T02:01",
   "how": "assist",
-  "times": 4
+  "times": 5
  },
  {
   "url": "https://www.dieselplace.com/threads/injector-sleeve-leaking-coolant.16271/",
@@ -1733,6 +1733,55 @@
   "why": "direct: refused (403); proxied: refused (403)",
   "from": "live-compare",
   "seen": "2026-11-30T00:54",
+  "how": "assist"
+ },
+ {
+  "url": "https://mangabuff.ru/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T01:22",
+  "how": "assist"
+ },
+ {
+  "url": "https://www2.hm.com/",
+  "why": "direct: challenge page: \"Access Denied\"; proxied: challenge page: \"Access Denied\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T01:29",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.deped.gov.ph/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T01:33",
+  "how": "assist"
+ },
+ {
+  "url": "https://ezugi.evo-games.com/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T01:42",
+  "how": "assist"
+ },
+ {
+  "url": "https://tabletki.ua/",
+  "why": "direct: challenge page: \"Just a moment...\"; proxied: challenge page: \"Just a moment...\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T01:46",
+  "how": "assist"
+ },
+ {
+  "url": "https://allegro.pl/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T01:51",
+  "how": "assist"
+ },
+ {
+  "url": "https://googll.store/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T02:15",
   "how": "assist"
  }
 ]
