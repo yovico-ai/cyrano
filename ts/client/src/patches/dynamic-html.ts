@@ -59,7 +59,7 @@ import { wrapAccessor, wrapMethod } from "../native/surface";
 import { injectFramesIn } from "./dynamic-iframe";
 import { rewriteImportMapText, rewriteImportMapTwin, rewriteRuleSetText } from "../url/import-map";
 import { consume, heldAttr, originalAttr, recordAttr, noteAttr, recordText, recordTextNode, textAsWritten } from "../native/originals";
-import { trustedLike, trustedPolicyName } from "../native/trusted";
+import { byDefaultPolicy, isTrustedValue, trusted, trustedLike, trustedPolicyName } from "../native/trusted";
 
 /**
  * The text of a value headed for an HTML or script sink: a string, or a
@@ -95,6 +95,34 @@ function sinkKind(el: Element, name: string): "HTML" | "Script" | "ScriptURL" | 
     if (n === "src" && (el.tagName === "SCRIPT" || el.tagName === "EMBED")) return "ScriptURL";
     if ((n === "data" || n === "codebase") && el.tagName === "OBJECT") return "ScriptURL";
     return null;
+}
+
+/**
+ * The page's value at a Trusted Types sink as text (sinkText), judged first
+ * by the page's default policy where its document requires Trusted Types
+ * (native/trusted.ts byDefaultPolicy; Chromium's sink names, measured).
+ * judged: the text is the policy's, and the sink gets a trusted value of the
+ * runtime's for the rewritten text.
+ */
+function judgeSink(realm: Window, value: unknown, kind: "HTML" | "Script" | "ScriptURL", sink: string): { text: string | null; judged: boolean } {
+    const text = sinkText(value);
+    if (text === null || isTrustedValue(value)) return { text, judged: false };
+    const j = byDefaultPolicy(realm, kind, text, sink);
+    return j === null ? { text, judged: false } : { text: j, judged: true };
+}
+
+/**
+ * The sink name Chromium gives an attribute set by setAttribute (measured,
+ * Chromium 147: the attribute's own — "HTMLScriptElement src",
+ * "HTMLIFrameElement srcdoc", "Element onclick"; Chrome 139 said "Element
+ * setAttribute").
+ */
+function attrSinkName(el: Element, name: string): string {
+    const n = name.toLowerCase();
+    if (sStarts(n, "on")) return `Element ${n}`;
+    const iface = el.tagName === "SCRIPT" ? "HTMLScriptElement" : el.tagName === "IFRAME" ? "HTMLIFrameElement"
+        : el.tagName === "EMBED" ? "HTMLEmbedElement" : el.tagName === "OBJECT" ? "HTMLObjectElement" : "Element";
+    return `${iface} ${n}`;
 }
 
 // Natives replaced here, for unpatchDynamicHtml (tests).
@@ -140,13 +168,15 @@ export function patchDynamicHtml(
     save(proto, "innerHTML");
     wrapAccessor<unknown>(proto, "innerHTML", {
         set: (set, self, value) => {
-            const text = sinkText(value);
+            const { text, judged } = judgeSink(targetWindow, value, "HTML", "Element innerHTML");
             if (text === null) return ncall(set, self, value);
             // A script's or style's content is raw text — JS or CSS — not markup.
             const raw = rawText(self as Element, text, rewriteOne);
             // (Under Trusted Types the sink takes a trusted value where the
-            // page gave one — native/trusted.ts.)
-            ncall(set, self, raw !== null
+            // page gave one, or its default policy allowed the page's text —
+            // native/trusted.ts.)
+            ncall(set, self, judged ? trusted(targetWindow, "HTML", raw ?? rewriteHtmlString(text, rewriteOne, proxyOrigin, undefined, contextOf(self)))
+                : raw !== null
                 ? trustedLike(targetWindow, (self as Element).tagName === "SCRIPT" ? "Script" : "HTML", value, raw)
                 : trustedLike(targetWindow, "HTML", value, rewriteHtmlString(text, rewriteOne, proxyOrigin, undefined, contextOf(self))));
             if (raw !== null) recordText(self as Element, raw, text);
@@ -156,9 +186,10 @@ export function patchDynamicHtml(
     save(proto, "outerHTML");
     wrapAccessor<unknown>(proto, "outerHTML", {
         set: (set, self, value) => {
-            const text = sinkText(value);
+            const { text, judged } = judgeSink(targetWindow, value, "HTML", "Element outerHTML");
             const parent = (self as Node).parentNode;
-            ncall(set, self, text === null ? value : trustedLike(targetWindow, "HTML", value, rewriteHtmlString(text, rewriteOne, proxyOrigin, undefined, contextOf(parent ?? self))));
+            const out = text === null ? null : rewriteHtmlString(text, rewriteOne, proxyOrigin, undefined, contextOf(parent ?? self));
+            ncall(set, self, out === null ? value : judged ? trusted(targetWindow, "HTML", out) : trustedLike(targetWindow, "HTML", value, out));
             consume(parent);
             injectFramesIn(targetWindow, parent);
         },
@@ -168,7 +199,7 @@ export function patchDynamicHtml(
     save(proto, "insertAdjacentHTML");
     wrapMethod<(...a: unknown[]) => void>(proto, "insertAdjacentHTML", (native, self, args) => {
         const next = args.slice();
-        const text = sinkText(next[1]);
+        const { text, judged } = judgeSink(targetWindow, next[1], "HTML", "Element insertAdjacentHTML");
         // The markup is parsed where it lands (HTML: insertAdjacentHTML):
         // before or after the element, in its parent; at its start or end,
         // in the element itself. Placed after a <script> (flashtalking's ad
@@ -176,7 +207,10 @@ export function patchDynamicHtml(
         // iframe went to the origin (time.now, thehill.com).
         const where = typeof args[0] === "string" ? sLower(args[0]) : "";
         const ctx = where === "beforebegin" || where === "afterend" ? (self as Node).parentNode : self;
-        if (text !== null) next[1] = trustedLike(targetWindow, "HTML", args[1], rewriteHtmlString(text, rewriteOne, proxyOrigin, undefined, contextOf(ctx)));
+        if (text !== null) {
+            const out = rewriteHtmlString(text, rewriteOne, proxyOrigin, undefined, contextOf(ctx));
+            next[1] = judged ? trusted(targetWindow, "HTML", out) : trustedLike(targetWindow, "HTML", args[1], out);
+        }
         nR.apply(native, self, next);
         consume((self as Node).parentNode ?? self);
         injectFramesIn(targetWindow, (self as Node).parentNode ?? self);
@@ -211,7 +245,12 @@ export function patchDynamicHtml(
         // setAttribute stringifies its value; a Trusted Types object (a
         // TrustedScriptURL for script.src, …) is the string it wraps.
         if (typeof args[1] === "symbol") return nR.apply(native, self, args) as void; // the native's TypeError
-        const given = typeof args[1] === "string" ? args[1] : String(args[1]);
+        const kind = sinkKind(self as Element, args[0]);
+        const text = typeof args[1] === "string" ? args[1] : String(args[1]);
+        // A script sink under the page's Trusted Types: the page's default
+        // policy judges the page's string first (native/trusted.ts).
+        const judged = kind && !isTrustedValue(args[1]) ? byDefaultPolicy(targetWindow, kind, text, attrSinkName(self as Element, args[0])) : null;
+        const given = judged ?? text;
         const v = attributeValue(self as Element, args[0], given, rewriteOne, proxyOrigin);
         if (v === null) {
             const isIntegrity = args[0].toLowerCase() === "integrity";
@@ -221,9 +260,8 @@ export function patchDynamicHtml(
             if (isIntegrity) remarkForIntegrity(self as Element, rewriteOne);
             return;
         }
-        const kind = sinkKind(self as Element, args[0]);
         noteAttr(self as Element, args[0], v, given); // (an attributeChangedCallback runs in the set)
-        nR.apply(native, self, [args[0], kind ? trustedLike(targetWindow, kind, args[1], v) : v]);
+        nR.apply(native, self, [args[0], kind ? (judged !== null ? trusted(targetWindow, kind, v) : trustedLike(targetWindow, kind, args[1], v)) : v]);
         recordAttr(self as Element, args[0], v, given);
         // Its referrer policy changed: its URLs carry the new one.
         if (args[0].toLowerCase() === "referrerpolicy") remark(self as Element, rewriteOne);
@@ -341,18 +379,20 @@ function patchEditingCommands(targetWindow: Window, rewriteOne: (url: string) =>
  */
 function patchHtmlParsers(targetWindow: Window, rewriteOne: (url: string) => string, proxyOrigin = ""): void {
     const g = targetWindow as unknown as Record<string, ({ prototype: object } & Record<string, unknown>) | undefined>;
-    const html = (v: unknown, ctx: (text: string) => ParseContext): unknown => {
-        const text = sinkText(v);
-        return text === null ? v : trustedLike(targetWindow, "HTML", v, rewriteHtmlString(text, rewriteOne, proxyOrigin, undefined, ctx(text)));
+    const html = (v: unknown, ctx: (text: string) => ParseContext, sink: string): unknown => {
+        const { text, judged } = judgeSink(targetWindow, v, "HTML", sink);
+        if (text === null) return v;
+        const out = rewriteHtmlString(text, rewriteOne, proxyOrigin, undefined, ctx(text));
+        return judged ? trusted(targetWindow, "HTML", out) : trustedLike(targetWindow, "HTML", v, out);
     };
     // How each parses (html-rewriter ParseContext): DOMParser and
     // parseHTMLUnsafe make a document with no browsing context (scripting
     // off); the others parse under a node.
-    const firstArg = (proto: object | undefined, key: string, ctx: (self: unknown, text: string) => ParseContext, when: (args: unknown[]) => boolean = () => true): void => {
+    const firstArg = (proto: object | undefined, key: string, sink: string, ctx: (self: unknown, text: string) => ParseContext, when: (args: unknown[]) => boolean = () => true): void => {
         if (!proto || !(key in proto)) return;
         save(proto, key);
         wrapMethod<(...a: unknown[]) => unknown>(proto, key, (native, self, args) => {
-            const out = nR.apply(native, self, args.length && when(args) ? [html(args[0], (t) => ctx(self, t)), ...args.slice(1)] : args);
+            const out = nR.apply(native, self, args.length && when(args) ? [html(args[0], (t) => ctx(self, t), sink), ...args.slice(1)] : args);
             // What was parsed: the returned document or fragment, or the
             // element / shadow root written into.
             consume(typeof out === "object" && out !== null ? out : self);
@@ -361,20 +401,20 @@ function patchHtmlParsers(targetWindow: Window, rewriteOne: (url: string) => str
         });
     };
     const newDocument = (): ParseContext => ({ scripting: false });
-    firstArg(g["DOMParser"]?.prototype, "parseFromString", newDocument, (a) => String(a[1]).toLowerCase() === "text/html");
+    firstArg(g["DOMParser"]?.prototype, "parseFromString", "DOMParser parseFromString", newDocument, (a) => String(a[1]).toLowerCase() === "text/html");
     // A range that starts in text parses in the text's parent (HTML:
     // createContextualFragment).
-    firstArg(g["Range"]?.prototype, "createContextualFragment", (self) => {
+    firstArg(g["Range"]?.prototype, "createContextualFragment", "Range createContextualFragment", (self) => {
         const start = (self as Range).startContainer;
         return contextOf(start && start.nodeType === 3 || start && start.nodeType === 4 || start && start.nodeType === 8 ? start.parentNode : start);
     });
-    firstArg(g["Element"]?.prototype, "setHTMLUnsafe", (self) => contextOf(self));
-    firstArg(g["ShadowRoot"]?.prototype, "setHTMLUnsafe", (self) => contextOf(self));
-    firstArg(g["Document"] as unknown as object | undefined, "parseHTMLUnsafe", newDocument);
+    firstArg(g["Element"]?.prototype, "setHTMLUnsafe", "Element setHTMLUnsafe", (self) => contextOf(self));
+    firstArg(g["ShadowRoot"]?.prototype, "setHTMLUnsafe", "ShadowRoot setHTMLUnsafe", (self) => contextOf(self));
+    firstArg(g["Document"] as unknown as object | undefined, "parseHTMLUnsafe", "Document parseHTMLUnsafe", newDocument);
     const SR = g["ShadowRoot"]?.prototype;
     if (SR && ncall(nOP.hasOwnProperty, SR, "innerHTML")) {
         save(SR, "innerHTML");
-        wrapAccessor<unknown>(SR, "innerHTML", { set: (set, self, value) => { ncall(set, self, html(value, () => contextOf(self))); consume(self); injectFramesIn(targetWindow, self); } });
+        wrapAccessor<unknown>(SR, "innerHTML", { set: (set, self, value) => { ncall(set, self, html(value, () => contextOf(self), "ShadowRoot innerHTML")); consume(self); injectFramesIn(targetWindow, self); } });
     }
 }
 
@@ -458,9 +498,14 @@ function patchRawText(targetWindow: Window, rewriteOne: (url: string) => string)
         save(proto, key);
         wrapAccessor<unknown>(proto, key, {
             set: (set, self, value) => {
-                const text = sinkText(value);
+                // A script's text under the page's Trusted Types: its default
+                // policy judges the page's text first ("HTMLScriptElement
+                // textContent" / "innerText" / "text", measured).
+                const isScript = isEl(self) && self.tagName === "SCRIPT";
+                const { text, judged } = isScript ? judgeSink(targetWindow, value, "Script", `HTMLScriptElement ${key}`) : { text: sinkText(value), judged: false };
                 const raw = text !== null && isEl(self) ? rawText(self, text, rewriteOne) : null;
-                ncall(set, self, raw === null ? value
+                ncall(set, self, raw === null ? (judged && text !== null ? trusted(targetWindow, "Script", text) : value)
+                    : judged ? trusted(targetWindow, "Script", raw)
                     : trustedLike(targetWindow, (self as Element).tagName === "SCRIPT" ? "Script" : "HTML", value, raw));
                 if (raw !== null && text !== null) recordText(self as Element, raw, text);
             },

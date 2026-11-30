@@ -52,6 +52,8 @@ export interface ClientConfig {
     coep?: boolean;
     /** Each policy of the document's CSP headers as the browser has it and as the origin sent it (spec Csp.policyPairs): a violation's originalPolicy. */
     cspp?: Array<[string, string]>;
+    /** The document's CSP requires Trusted Types for scripts (spec Csp.requiresTrustedTypes; enforced or report-only). */
+    ttr?: boolean;
     /** The document's Origin-Agent-Cluster header as sent (spec/Oac.agda). */
     oac?: string;
     /**

@@ -6,6 +6,7 @@
 // stay narrow. Adding a new wrapper means: write the module, import it here,
 // expose it on the returned RewriterApi.
 
+import { isTrustedValue, trusted } from "../native/trusted";
 import { applyCoop } from "../patches/coop";
 import { applyOac } from "../patches/oac";
 import { hideSecureContext } from "../native/secure-context";
@@ -358,7 +359,9 @@ export function createRewriterApi(
             if (typeof url === "symbol") return url; // the constructor's own TypeError
             const urlStr = typeof url === "string" ? url : (url != null ? String(url) : null);
             if (!urlStr) return url;
-            return rewriteOne(urlStr);
+            // The page's TrustedScriptURL stays trusted (a string, under its
+            // Trusted Types, was refused: Outlook's worker).
+            return isTrustedValue(url) ? trusted(targetWindow, "ScriptURL", rewriteOne(urlStr)) : rewriteOne(urlStr);
         },
 
         // ── Iframe runtime injection ───────────────────────────────────────

@@ -163,6 +163,25 @@ func TestSpecConformance_DeclaresUIR(t *testing.T) {
 	})
 }
 
+func TestSpecConformance_RequiresTrustedTypes(t *testing.T) {
+	oracle := specoracle.Need(t)
+	parts := []string{"require-trusted-types-for", "Require-Trusted-Types-For", " 'script'", " 'SCRIPT'", " script", " 'scripts'", " 'none'", "trusted-types default", ";", ",", " ", "é", "default-src 'self'", "require-trusted-types-forx"}
+	rapid.Check(t, func(rt *rapid.T) {
+		h := strings.Join(rapid.SliceOfN(rapid.SampledFrom(parts), 0, 6).Draw(rt, "parts"), "")
+		want, _, err := oracle.Ask("requirestt", h)
+		if err != nil {
+			rt.Fatalf("oracle: %v", err)
+		}
+		got := "no"
+		if RequiresTrustedTypes(h) {
+			got = "yes"
+		}
+		if got != want {
+			rt.Fatalf("RequiresTrustedTypes(%q) = %s, spec %s", h, got, want)
+		}
+	})
+}
+
 func TestSpecConformance_CSPPolicyPairs(t *testing.T) {
 	oracle := specoracle.Need(t)
 	rapid.Check(t, func(rt *rapid.T) {

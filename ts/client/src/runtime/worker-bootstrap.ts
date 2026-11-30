@@ -185,7 +185,8 @@ export function initWorker(
         wrap_worker_url: (url) => {
             if (typeof url === "symbol") return url; // the constructor's own TypeError
             const urlStr = typeof url === "string" ? url : (url != null ? String(url) : null);
-            return urlStr ? rewriteOne(urlStr) : url;
+            // The page's TrustedScriptURL stays trusted (see api.ts).
+            return urlStr ? (isTrustedValue(url) ? trusted(scope, "ScriptURL", rewriteOne(urlStr)) : rewriteOne(urlStr)) : url;
         },
     };
     return honourOptionalChains(api);

@@ -22,7 +22,7 @@ import { rewriteJsSource } from "../js/rewriter";
 import { madeCodeOptions } from "../js/made-code";
 import { maskAs, replaceValue } from "../native/surface";
 import { tagFunctionBody } from "../native/error-stack";
-import { isTrustedValue, trusted } from "../native/trusted";
+import { isTrustedValue, trusted, ttRequired } from "../native/trusted";
 import { sharedData } from "../native/shared";
 
 export function patchFunctionConstructor(targetWindow: Window): void {
@@ -49,7 +49,15 @@ export function patchFunctionConstructor(targetWindow: Window): void {
         const rewritten = args.slice();
         // Tagged: its frames show the page's calling frame as eval origin (native/error-stack.ts).
         const code = tagFunctionBody(targetWindow, rewriteJsSource(body, madeCodeOptions(targetWindow, body, { functionBody: true })));
-        rewritten[rewritten.length - 1] = wasTrusted ? trusted(targetWindow, "Script", code) : code;
+        // Under the page's Trusted Types the twin above was the browser's
+        // judgement — its default policy was handed the page's own source,
+        // as natively: the rewritten body goes in trusted, so the policy is
+        // not asked again about text the page never wrote.
+        // (Every argument: Chromium skips the policy only when all are trusted.)
+        rewritten[rewritten.length - 1] = code;
+        if (wasTrusted || ttRequired(targetWindow)) {
+            for (let i = 0; i < rewritten.length; i++) rewritten[i] = trusted(targetWindow, "Script", rewritten[i] as string);
+        }
         const fn = nR.construct(NativeFunction, rewritten, (newTarget ?? NativeFunction) as FunctionConstructor) as object;
         return maskAs(fn, twin);
     };

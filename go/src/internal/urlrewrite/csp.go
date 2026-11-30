@@ -767,6 +767,27 @@ func DeclaresUIR(header string) bool {
 	return false
 }
 
+// RequiresTrustedTypes is spec Csp.requiresTrustedTypes: a policy of the
+// header has require-trusted-types-for listing 'script' (ASCII
+// case-insensitive), enforced or report-only. The runtime then runs the
+// page's default policy on the page's own string at a script sink, before
+// it rewrites it (config "ttr").
+func RequiresTrustedTypes(header string) bool {
+	for _, p := range parseCSPHeader(header) {
+		for _, d := range p {
+			if d.name != "require-trusted-types-for" {
+				continue
+			}
+			for _, v := range d.vals {
+				if asciiLower(v) == "'script'" {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 // CSPRefusalLocation is where the proxy redirects a request the page's own
 // policy refuses (spec Csp.refusalLocation): the browser's policy refuses
 // it as well and reports the violation itself, for the URL before the

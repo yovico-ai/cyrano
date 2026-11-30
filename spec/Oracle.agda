@@ -419,6 +419,7 @@ dispatch op args =
   else if eqStr op (toList "sriwritten") then sriWrittenReq args
   else if eqStr op (toList "adsaction") then adsActionReq args
   else if eqStr op (toList "followed") then followedReq args
+  else if eqStr op (toList "requirestt") then oneArg (λ h → if Csp.requiresTrustedTypes h then toList "yes" else toList "no") args
   else if eqStr op (toList "srifails") then sriFailsReq args
   else if eqStr op (toList "cooptoken") then coopTokenReq args
   else if eqStr op (toList "lnaspace4") then lnaSpace4Req args

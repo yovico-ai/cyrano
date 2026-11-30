@@ -6,7 +6,7 @@
 
 import { stacked } from "../native/stacked";
 import { nR } from "../native/intrinsics";
-import { isTrustedValue, trusted } from "../native/trusted";
+import { byDefaultPolicy, isTrustedValue, trusted } from "../native/trusted";
 import { wrapConstructor } from "../native/surface";
 import type { WorkerScriptFor } from "./blob-worker-source";
 import { unwrapProxiedUrl, type Dest } from "../url/containment";
@@ -23,7 +23,11 @@ export function patchWorker(
     for (const name of ["Worker", "SharedWorker"] as const) {
         wrapConstructor<typeof Worker>(targetWindow, name, (Native, args, newTarget) => {
             if (!args.length || typeof args[0] === "symbol") return nR.construct(Native, args, newTarget as typeof Worker);
-            const url = String(args[0]);
+            // Under the page's Trusted Types the page's default policy judges
+            // the page's own string, as natively (native/trusted.ts).
+            const given = isTrustedValue(args[0]) ? null : String(args[0]);
+            const judged = given === null ? null : byDefaultPolicy(targetWindow, "ScriptURL", given, `${name} constructor`);
+            const url = judged ?? given ?? String(args[0]);
             // A script of another origin cannot be a worker: the native's
             // SecurityError, as directly (round I: through the proxy every
             // URL is same-origin, and it ran — libraries fall back to a
@@ -41,7 +45,7 @@ export function patchWorker(
             const script = workerScriptFor(url, module) ??
                 (module && rewriteOne.withMark ? rewriteOne.withMark(config ? unwrapProxiedUrl(url, config) ?? url : url, null, "mjs") : rewriteOne(url));
             // A TrustedScriptURL (the page's, under Trusted Types) stays trusted.
-            return nR.construct(Native, [isTrustedValue(args[0]) ? trusted(targetWindow, "ScriptURL", script) : script, ...args.slice(1)], newTarget as typeof Worker);
+            return nR.construct(Native, [isTrustedValue(args[0]) || judged !== null ? trusted(targetWindow, "ScriptURL", script) : script, ...args.slice(1)], newTarget as typeof Worker);
         });
     }
 }

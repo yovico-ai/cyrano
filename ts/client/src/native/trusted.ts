@@ -24,6 +24,8 @@ interface Policy {
 }
 
 const policies = new SafeWeakMap<object, Policy | null>();
+/** A realm → whether its document requires Trusted Types (read live: an adopted document's config replaces the one before). */
+const required = new SafeWeakMap<object, () => boolean>();
 let policyName: string | undefined;
 /** A realm's Function.prototype → the realm (its global object). */
 const realms = new SafeWeakMap<object, object>();
@@ -43,8 +45,9 @@ export const trustedPolicyName = (): string | undefined => policyName;
 const same = (s: string): string => s;
 
 /** Makes the runtime's policy in `realm` (a window or worker scope). Idempotent. */
-export function initTrusted(realm: object, name: string | undefined, made?: unknown): void {
+export function initTrusted(realm: object, name: string | undefined, made?: unknown, requires?: () => boolean): void {
     if (name) policyName = name;
+    if (requires) required.set(realm, requires);
     if (policies.has(realm)) return;
     try {
         const fp = nO.getPrototypeOf((realm as { Object: object }).Object) as object | null;
@@ -92,4 +95,46 @@ export function isTrustedValue(v: unknown): boolean {
     if (typeof v !== "object" || v === null) return false;
     const tag = ncall(nOP.toString, v);
     return tag === "[object TrustedHTML]" || tag === "[object TrustedScript]" || tag === "[object TrustedScriptURL]";
+}
+
+/** Whether the realm's document requires Trusted Types (config ttr). */
+export function ttRequired(realm: object): boolean {
+    const req = required.get(realm);
+    return req !== undefined && req();
+}
+
+const TYPE_NAME: Record<Kind, string> = { HTML: "TrustedHTML", Script: "TrustedScript", ScriptURL: "TrustedScriptURL" };
+
+/**
+ * A string the page hands a script sink, judged by the page's default
+ * policy as the browser judges it — with the page's own value, before the
+ * runtime rewrites it (spec Csp.requiresTrustedTypes; config ttr). Natively,
+ * under require-trusted-types-for, the browser calls the default policy
+ * with (value, type name, sink name) — measured: ("w.js",
+ * "TrustedScriptURL", "Worker constructor"). Handed our rewritten text, the
+ * page's policy judged a URL it never wrote (Outlook's refused its worker).
+ *
+ * Returns the policy's text, which the caller rewrites and hands the sink as
+ * a trusted value of the runtime's; null where nothing is judged here — no
+ * requirement, a value already trusted, no default policy, or the policy
+ * refused (returned null: the native then judges, and refuses, as before).
+ * What the policy throws, the page gets, as natively.
+ */
+export function byDefaultPolicy(realm: object, kind: Kind, given: string, sink: string): string | null {
+    const req = required.get(realm);
+    if (!req || !req()) return null;
+    let policy: Policy | null | undefined;
+    try {
+        policy = (realm as { trustedTypes?: { defaultPolicy?: Policy | null } }).trustedTypes?.defaultPolicy;
+    } catch {
+        return null;
+    }
+    if (!policy) return null;
+    const create = kind === "HTML" ? policy.createHTML : kind === "Script" ? policy.createScript : policy.createScriptURL;
+    // The public create* passes its extra arguments to the policy's function.
+    const made = ncall(create as (...a: unknown[]) => unknown, policy, given, TYPE_NAME[kind], sink);
+    const text = String(made);
+    // A policy returning null makes an empty value through the public API:
+    // the browser's own call would refuse. Left to the native, which asks again.
+    return text === "" && given !== "" ? null : text;
 }

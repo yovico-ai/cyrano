@@ -1148,6 +1148,16 @@ func pageConfig(base map[string]any, resp *http.Response, target *url.URL) map[s
 			cp["cspp"] = pairs
 		}
 	}
+	// The page requires Trusted Types for scripts (spec Csp.requiresTrustedTypes,
+	// enforced or report-only): the runtime hands a page's string at a
+	// script sink to the page's default policy itself, the page's own
+	// value, before it rewrites it (Outlook's policy refused our URL).
+	for _, v := range originalPolicyHeaders(resp) {
+		if urlrewrite.RequiresTrustedTypes(v) {
+			cp["ttr"] = true
+			break
+		}
+	}
 	// The page's referrer policy as the proxy recorded it (the header the
 	// browser gets says unsafe-url), for the srcdoc documents the client
 	// writes (their referrer: spec srcdocReferrer); the client reads a

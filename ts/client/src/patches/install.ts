@@ -131,7 +131,7 @@ export function installPatches(
         unwrapProxiedUrl(proxiedUrl, config);
 
     // The runtime's Trusted Types policy, before any page code (native/trusted.ts).
-    initTrusted(targetWindow, config.tt);
+    initTrusted(targetWindow, config.tt, undefined, () => config.ttr === true);
     // First: every wrapper below reads as the native it replaces.
     installToStringMask(targetWindow as unknown as typeof globalThis);
     initCrossOrigin(targetWindow, () => getCurrentBaseUrl().origin, rewriteOne, unwrapOne);

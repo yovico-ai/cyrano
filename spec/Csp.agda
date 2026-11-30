@@ -123,6 +123,26 @@ declaresUIR h = anyP (parseHeader h)
   anyP []       = false
   anyP (p ∷ ps) = anyD p ∨ anyP ps
 
+-- A header (its policies) requires Trusted Types for scripts: a
+-- require-trusted-types-for directive listing 'script' (ASCII
+-- case-insensitive), enforced or report-only — under either the browser
+-- hands a page's string at a script sink to the page's default policy.
+-- The runtime does that itself, with the page's own value, before it
+-- rewrites it (native/trusted.ts): given our rewritten text, the page's
+-- policy judged a URL it never wrote, and Outlook's refused its worker.
+requiresTrustedTypes : Str → Bool
+requiresTrustedTypes h = anyP (parseHeader h)
+  where
+  anyV : List Str → Bool
+  anyV []       = false
+  anyV (v ∷ vs) = eqStr (lowerAll v) (toList "'script'") ∨ anyV vs
+  anyD : List Directive → Bool
+  anyD []              = false
+  anyD ((n , vs) ∷ ds) = (eqStr n (toList "require-trusted-types-for") ∧ anyV vs) ∨ anyD ds
+  anyP : List (List Directive) → Bool
+  anyP []       = false
+  anyP (p ∷ ps) = anyD p ∨ anyP ps
+
 ------------------------------------------------------------------------
 -- Translating.
 

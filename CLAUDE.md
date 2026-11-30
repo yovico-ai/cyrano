@@ -697,8 +697,25 @@ Use-As-Dictionary gains `, type=crn`, which Chromium does not register). TLS res
   Google sign-in frames on dexterdaily.com; `csp-postmessage-vs-chromium`);
   a refused compile is not retried. A fetch preload keeps its
   crossorigin (Attrs.agda crossoriginValue: Spotify fetched its JSON twice).
-  Trusted Types gaps: a page's *default* policy is handed the rewritten
-  text (eval's and a string timer's). A `javascript:` URL's code goes
+  A page's Trusted Types *default* policy judges the page's own values:
+  where the document requires Trusted Types (spec Csp.requiresTrustedTypes,
+  enforced or report-only; config `ttr`) the runtime hands a page's string
+  at a script sink to that policy itself, with Chromium's arguments (value,
+  type name, sink name — measured: "Worker constructor", "Element
+  innerHTML", "eval", "Window setTimeout"…), rewrites what it returns and
+  gives the sink a trusted value of its own (`native/trusted.ts`
+  byDefaultPolicy; `trusted-default-policy-vs-chromium`). Handed our
+  rewritten text, a policy judged a URL the page never wrote; and R10's
+  `wrap_worker_url` turned a page's TrustedScriptURL into a string, which
+  the native refused (Outlook's worker). A value the
+  policy refuses goes to the native as the runtime's text, which asks it
+  again and refuses; the Function constructor's rewritten body is asked
+  about again too (Chromium judges a Function's arguments even when all
+  are trusted) — the second asks are the only difference. Sink names are
+  Chromium 147's (setAttribute: the attribute's own, "HTMLScriptElement
+  src", "Element onclick"; Chrome 139 said "Element setAttribute").
+  Gaps: a `<meta>`-declared requirement; `document.write`; setAttributeNS;
+  a worker's importScripts. A `javascript:` URL's code goes
   through the rules (spec/JsUrl.agda; a URL attribute in both runtimes,
   the client's location setters and window.open): its last top-level
   expression statement's value is handed to `js_url_result`, which makes a

@@ -29,7 +29,7 @@
 
 import { SafeWeakMap, SafeWeakSet, nOP, nR, ncall } from "../native/intrinsics";
 import { isWindowObject } from "../native/brand";
-import { isTrustedValue, realmOfFunction, trusted } from "../native/trusted";
+import { byDefaultPolicy, isTrustedValue, realmOfFunction, trusted } from "../native/trusted";
 import { rewriteJsSource } from "../js/rewriter";
 import { madeCodeOptions } from "../js/made-code";
 import { maskAs, standIn } from "../native/surface";
@@ -61,6 +61,9 @@ export function wrapEval(nativeEval: typeof eval): typeof eval {
                 return nR.apply(target, self, [trusted(realmOf(target), "Script", rewriteJsSource(String(args[0]), madeCodeOptions(realmOf(target), String(args[0])))), ...args.slice(1)]);
             }
             if (typeof args[0] !== "string") return nR.apply(target, self, args);
+            // Under the page's Trusted Types: its default policy judges the page's source first.
+            const judged = byDefaultPolicy(realmOf(target), "Script", args[0], "eval");
+            if (judged !== null) return nR.apply(target, self, [trusted(realmOf(target), "Script", rewriteJsSource(judged, madeCodeOptions(realmOf(target), judged))), ...args.slice(1)]);
             return nR.apply(target, self, [rewriteJsSource(args[0], madeCodeOptions(realmOf(target), args[0])), ...args.slice(1)]);
         },
     }), nativeEval);
@@ -96,6 +99,9 @@ export function wrapEvalArg(_nativeEval: typeof eval, source: unknown): unknown 
         return trusted(realmOf(_nativeEval), "Script", rewriteJsSource(String(source), madeCodeOptions(realmOf(_nativeEval), String(source))));
     }
     if (typeof source !== "string") return source;
+    // Under the page's Trusted Types: its default policy judges the page's source first.
+    const judged = byDefaultPolicy(realmOf(_nativeEval), "Script", source, "eval");
+    if (judged !== null) return trusted(realmOf(_nativeEval), "Script", rewriteJsSource(judged, madeCodeOptions(realmOf(_nativeEval), judged)));
     return rewriteJsSource(source, madeCodeOptions(realmOf(_nativeEval), source));
 }
 

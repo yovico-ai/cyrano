@@ -17,7 +17,7 @@ import { cssText } from "./dynamic-html";
 import { rewriteFor, type RewriteOne } from "./referrer-policy";
 import { rewriteCssText } from "../css/rewriter";
 import { nO, nOP, nR, ncall, aIncludes, sStarts } from "../native/intrinsics";
-import { isTrustedValue, trusted } from "../native/trusted";
+import { byDefaultPolicy, isTrustedValue, trusted } from "../native/trusted";
 import { rewriteSrcsetAttribute } from "./srcset";
 import { URL_BEARING_ELEMENTS, isSrcsetAttr, kindOf, rewriteByKind, rewriteUrlList } from "./url-attribute-map";
 import { elementBlobValue } from "./blob-document";
@@ -110,13 +110,17 @@ export function patchUrlAttributes(
                     if (value == null) return ncall(set, self, value);
                     // (a Symbol: the native's own TypeError — String() would take it)
                     if (typeof value === "symbol") return ncall(set, self, value);
-                    const s = String(value);
+                    // A script's src under the page's Trusted Types: the page's
+                    // default policy judges the page's string (native/trusted.ts).
+                    const judged = ctorName === "HTMLScriptElement" && attribute === "src" && !isTrustedValue(value)
+                        ? byDefaultPolicy(targetWindow, "ScriptURL", String(value), "HTMLScriptElement src") : null;
+                    const s = judged ?? String(value);
                     const rw = rewriteFor(self as Element, rewriteOne, attribute);
                     const now = elementBlobValue(self as Element, attribute, s, rw, "", bootstrapOf(self))
                         ?? rewriteByKind(kindOf(self as Element, attribute), s, rw, rewriteSrcsetAttribute);
                     noteAttr(self as Element, attribute, now, s); // (an attributeChangedCallback runs in the set)
                     // A TrustedScriptURL (script.src under Trusted Types) stays trusted.
-                    ncall(set, self, isTrustedValue(value) ? trusted(targetWindow, "ScriptURL", now) : now);
+                    ncall(set, self, isTrustedValue(value) || judged !== null ? trusted(targetWindow, "ScriptURL", now) : now);
                     recordAttr(self as Element, attribute, now, s);
                 },
             });

@@ -3,13 +3,13 @@
 // TrustedScript kept trusted): the code is rewritten as global code, as an
 // indirect eval's is, before the native compiles it. It read the proxy's
 // location, and what it navigated went to the navigation net only (round
-// J). Windows and workers. Under Trusted Types a page's plain string is a
-// string still (the native's default policy sees the rewritten text: the
-// gap eval has too).
+// J). Windows and workers. Under the page's Trusted Types a plain string
+// is judged by the page's default policy first, with the page's own text
+// and Chromium's sink name ("Window setTimeout"; native/trusted.ts).
 
 import { nO, nR } from "../native/intrinsics";
 import { wrapMethod } from "../native/surface";
-import { isTrustedValue, trusted } from "../native/trusted";
+import { byDefaultPolicy, isTrustedValue, trusted } from "../native/trusted";
 import { rewriteJsSource } from "../js/rewriter";
 import { madeCodeOptions } from "../js/made-code";
 
@@ -22,10 +22,12 @@ export function patchTimers(scope: object): void {
             // (a Symbol: the native's own TypeError, its message the binding's)
             if (!args.length || typeof args[0] === "function" || typeof args[0] === "symbol") return nR.apply(native, self, args);
             const h = args[0];
-            const wasTrusted = isTrustedValue(h);
-            const text = wasTrusted ? String(h) : `${h as string}`;
+            const given = isTrustedValue(h);
+            const raw = given ? String(h) : `${h as string}`;
+            const judged = given ? null : byDefaultPolicy(scope, "Script", raw, `Window ${name}`);
+            const text = judged ?? raw;
             const code = rewriteJsSource(text, madeCodeOptions(scope, text));
-            return nR.apply(native, self, [wasTrusted ? trusted(scope, "Script", code) : code, ...args.slice(1)]);
+            return nR.apply(native, self, [given || judged !== null ? trusted(scope, "Script", code) : code, ...args.slice(1)]);
         });
     }
 }
