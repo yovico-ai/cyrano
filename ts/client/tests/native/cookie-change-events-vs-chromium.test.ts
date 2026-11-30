@@ -37,6 +37,11 @@ document.cookie = "a=1; path=/"; const sync = early; await tick();
 document.cookie = "a=2; path=/; max-age=3600"; await tick();
 document.cookie = "a=2; path=/; max-age=3600"; await tick();
 document.cookie = "a=; path=/; max-age=0"; await tick();
+// Deleting what is not there changes nothing: no event (microsoft.com's
+// change listener deletes its absent _uet cookies, and looped on ours).
+document.cookie = "a=; path=/; max-age=0"; await tick();
+document.cookie = "never=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/"; await tick();
+await cookieStore.delete("never2"); await tick();
 await cookieStore.set("b", "x"); await tick();
 await cookieStore.set({ name: "e", value: "1", expires: 1900000000000 }); await tick();
 await cookieStore.delete("b"); await tick();

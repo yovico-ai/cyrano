@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { cookiesFor, inCtx, parseSetCookie, placedIn, storableIn, storeCookie, unwire, wireName, wireValue, type SameSite, type StoredCookie } from "../../src/cookies/rfc";
 import { OracleClient, locateOracle, oracleRequired } from "./oracle-client";
+import { changeEvent } from "../../src/cookies/memory";
 
 const located = locateOracle();
 if (located.skip !== "" && oracleRequired) throw new Error(located.skip);
@@ -81,5 +82,10 @@ describe.skipIf(located.skip !== "")("cookies: spec conformance", () => {
                 const c: StoredCookie = { hostOnly: true, domain: "h", path: "/", name: "n", value: "v", secure: true, httpOnly: false, sameSite: ss as SameSite, priority: "M", ...(pk === "-" ? {} : { partitionKey: pk }) };
                 expect(inCtx(script, x, c) ? "yes" : "no").toBe(await oracle.ask("inctx", [script ? "script" : "http", top, cross ? "cross" : "same", pk, ss]));
             }), { numRuns: 500 });
+    });
+
+    it("a write is a change event as the spec says (Cookies.changeEvent)", async () => {
+        for (const b of [false, true]) for (const a of [false, true])
+            expect(changeEvent(b, a) ? "yes" : "no").toBe(await oracle.ask("cookiechange", [b ? "1" : "0", a ? "1" : "0"]));
     });
 });

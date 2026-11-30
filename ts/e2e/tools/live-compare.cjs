@@ -246,11 +246,26 @@ async function visit(browser, url, viaProxy) {
       // a closed connection through the proxy (ERR_EMPTY_RESPONSE) and its
       // own net error direct: page code sees the same failure.
       .replace(/net::ERR_[A-Z_]+/g, "net::ERR")
+      // A stack's line:column are the rewritten text's (CLAUDE.md known gap):
+      // the same frame, other numbers.
+      .replace(/:\d+:\d+(?=\)?\s|\)?$)/gm, ":L:C")
       // A CSP message quotes the policy, which proxied also admits the proxy.
       .replace(/(Content Security Policy directive:? )"[^"]*"/g, '$1"…"')
       .replace(/(the following Content Security Policy directive: )"[^"]*"/g, '$1"…"');
     const de = new Set(d.errors.map(plain));
-    for (const e of [...new Set(v.errors)].filter((e) => !de.has(plain(e))).slice(0, 5)) out.push(`    cyrano-only error: ${e.slice(0, 200)}`);
+    // V8 words "x is not a function" & co from the call site's source text,
+    // which proxied is R5's (`$rewriter.wrap_member_expression(...)[$__crn_key__]`
+    // for `a[b]`): the same error, worded by the rewritten source (CLAUDE.md
+    // known gap). It matches a direct error with any expression there.
+    const R5 = "$rewriter.wrap_member_expression(...)[$__crn_key__]";
+    const sameAsDirect = (e) => {
+      const p = plain(e);
+      if (de.has(p)) return true;
+      if (!p.includes(R5)) return false;
+      const re = new RegExp("^" + p.split(R5).map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("\\S+") + "$");
+      return [...de].some((x) => re.test(x));
+    };
+    for (const e of [...new Set(v.errors)].filter((e) => !sameAsDirect(e)).slice(0, 5)) out.push(`    cyrano-only error: ${e.slice(0, 200)}`);
     for (const e of [...new Set(v.escaped)].slice(0, 4)) out.push(`    escaped: ${e}`);
     if (v.refusedFollowed.length) out.push(`    CSP refusal redirect followed by the browser: ${v.refusedFollowed.length} (no violation event)`);
     for (const e of [...new Set(v.failed)].slice(0, 3)) out.push(`    cyrano failed: ${e}`);

@@ -172,7 +172,10 @@ loaded for (`scriptDocs`), not judged where that is not known. A sandboxed
 document's browser runs CORS itself, use-credentials (the runtimes'
 crossorigin): a response the anonymous check allows from "null" is told to
 it as `null` + credentials (`opaqueElementCORS`). A typeless response stays
-typeless (net/http would sniff one: `typelessWriter`).
+typeless (net/http would sniff one: `typelessWriter`). A redirect the
+browser follows (301/302/303/307/308, a Location that resolves) is passed
+as sent: Chromium never reads its body (a 302 labelled gzip over plain
+HTML was a 502: secure.therapservices.net; spec/Disposition.agda bodyKind).
 
 ## The portal toolbar
 
@@ -344,7 +347,9 @@ and origin are the opener's (`popup-blank-vs-chromium`;
   Cookies of the old wire form (`__crn!`) are read until the jar holds
   their identity. cookieStore's change events are made from memory's
   changes, as Chromium's (one per write shown at the page's URL, even of
-  the same value; a later task; the browser's own, listing the channel,
+  the same value, never for deleting what is not there — spec
+  Cookies.changeEvent: microsoft.com's listener deleting its absent
+  cookies looped; a later task; the browser's own, listing the channel,
   are stopped — only trusted ones: `cookie-change-events-vs-chromium`);
   an expiry keeps microseconds as Chromium's (coarsened; the jar's clock
   is µs, the channel writes ms with the fraction — CookieJar.agda msText;

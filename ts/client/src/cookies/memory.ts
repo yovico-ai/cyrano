@@ -205,10 +205,15 @@ export function writeCookie(win: Window, access: CookieAccess, ch: Change, legac
     const m = memory(win);
     m.lastJar = null;
     const id = Date.now() * 1000 + (m.seq++ % 1000);
+    const before = liveIn(m.known, ch.cookie);
     write(m.known, ch, id);
     // Chromium's site limit, at once (spec CookieJar memEvict; the server's jar applies it to what it holds).
     if (!ch.gone) { try { memEvict(m.known, cookieSite, now(), cookieSite(ch.cookie)); } catch { /* as it is */ } }
-    notify(m, ch); // every write is a change event, even of the same value (Chromium)
+    // A change event when a live cookie of the identity was there before or
+    // is there after (spec Cookies.changeEvent): every overwrite, even of the
+    // same value (Chromium), never the deletion of what is not there
+    // (microsoft.com's change listener deletes its absent cookies: it looped).
+    if (changeEvent(before, !ch.gone && (ch.expiry.session || ch.expiry.until > now()))) notify(m, ch);
     const name = chanName(false, ch), value = chanValue(ch, id, null);
     m.pending = m.pending.filter((p) => p[0] !== name);
     m.pending.push([name, value, id]);
@@ -220,6 +225,21 @@ export function writeCookie(win: Window, access: CookieAccess, ch: Change, legac
 
 /** Every known cookie (live or not): what cookieStore lists from. */
 export function knownCookies(win: Window): readonly Known[] { return memory(win).known; }
+
+/** spec Cookies.changeEvent: whether a write is a cookieStore change event. */
+export function changeEvent(liveBefore: boolean, liveAfter: boolean): boolean {
+    return liveAfter || liveBefore;
+}
+
+/** Whether a live cookie of c's identity is known. */
+function liveIn(known: readonly Known[], c: StoredCookie): boolean {
+    for (const k of known) {
+        if (!sameId(k.change.cookie, c)) continue;
+        const ch = k.change;
+        return !ch.gone && (ch.expiry.session || ch.expiry.until > now());
+    }
+    return false;
+}
 
 /** A known cookie's state, to tell whether a change changed it. */
 function stateOf(known: readonly Known[], c: StoredCookie): string {

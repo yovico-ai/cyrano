@@ -220,6 +220,11 @@ func makeBodyRewriter(vhost *config.VHost, proxyCfg urlrewrite.ProxyConfig, logg
 		if !bodyAllowed(resp) {
 			return nil
 		}
+		// A redirect the browser follows: its body is never read, so it
+		// is passed as sent (spec/Disposition.agda bodyKind).
+		if followedRedirect(resp) {
+			return nil
+		}
 		ct := resp.Header.Get("Content-Type")
 
 		// Ads off (spec/AdsOff.agda): an Ad Manager ad request is answered
@@ -906,6 +911,26 @@ func (c *countingReader) Read(p []byte) (int, error) {
 
 // readDecompressedBody reads the whole body, decoded, and notes its
 // original sizes on the response (OriginalSizesMetric) the first time.
+// followedRedirect: a redirect Chromium follows without reading its body —
+// 301, 302, 303, 307, 308 with a Location that resolves (spec/Disposition.agda
+// followed). A 302 labelled gzip with a plain body failed the response
+// (secure.therapservices.net).
+func followedRedirect(resp *http.Response) bool {
+	_, err := resp.Location()
+	return followed(strconv.Itoa(resp.StatusCode), err == nil)
+}
+
+func followed(status string, locates bool) bool {
+	if !locates {
+		return false
+	}
+	switch status {
+	case "301", "302", "303", "307", "308":
+		return true
+	}
+	return false
+}
+
 // bodyAllowed reports whether the response can carry a body (RFC 9110 §6.4.1).
 func bodyAllowed(resp *http.Response) bool {
 	if resp.Request != nil && resp.Request.Method == http.MethodHead {

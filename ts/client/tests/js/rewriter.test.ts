@@ -44,6 +44,23 @@ describe("JS rewriting rules", () => {
         expect(original(out)).toBe('"use strict";\nx = top;');
     });
 
+    // A directive ended by its line break, not a semicolon (nbg.gr's script
+    // text: "\n 'use strict'\n window.addEventListener(…"): the preamble put
+    // right after the string had no line break before it — `'use strict' var`
+    // threw "Unexpected token 'var'". It now ends the directive itself.
+    it("the preamble after a directive with no semicolon ends the directive", () => {
+        for (const src of ["\n  'use strict'\n  x = top;", "'use strict' // why\nx = top;", "'use strict'  \nx = top;"]) {
+            const out = rewriteJsSource(src, all);
+            expect(() => new Function(out), JSON.stringify(src)).not.toThrow();
+            expect(unmarked(out)).toMatch(/^\s*'use strict'[ \t]*;var \$rewriter=/);
+            expect(out.split("\n").length).toBe(src.split("\n").length);
+            expect(original(out)).toBe(src);
+        }
+        // Still strict: the directive stays the first statement.
+        const f = new Function(rewriteJsSource("'use strict'\nreturn (function(){ return this })() === undefined", all));
+        expect(f()).toBe(true);
+    });
+
     it("module specifiers and import.meta.url, with the script's URL", () => {
         const o = { ...all, baseUrl: "https://cdn.example/app/main.js", proxify: (s: string, b: string) => (/^\.{0,2}\//.test(s) ? "P:" + new URL(s, b).href : s) };
         const src = 'import a from "./a.js"; import "react"; export * from "../b.js"; x = import.meta.url; import("./c.js"); import(v);';

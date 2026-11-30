@@ -418,6 +418,7 @@ dispatch op args =
   else if eqStr op (toList "sricarry") then sriCarryReq args
   else if eqStr op (toList "sriwritten") then sriWrittenReq args
   else if eqStr op (toList "adsaction") then adsActionReq args
+  else if eqStr op (toList "followed") then followedReq args
   else if eqStr op (toList "srifails") then sriFailsReq args
   else if eqStr op (toList "cooptoken") then coopTokenReq args
   else if eqStr op (toList "lnaspace4") then lnaSpace4Req args
@@ -582,6 +583,7 @@ dispatch op args =
   else if eqStr op (toList "pack") then oneArg (λ v → CookieJar.packSlot (packArgs (splitOn (is 31) v))) args
   else if eqStr op (toList "cookies") then cookiesReq args
   else if eqStr op (toList "cookiestoreset") then cookieStoreSetReq args
+  else if eqStr op (toList "cookiechange") then cookieChangeReq args
   else if eqStr op (toList "cookiestoredelete") then cookieStoreDeleteReq args
   else if eqStr op (toList "cookiestoreget") then cookieStoreGetReq args
   else if eqStr op (toList "samesite") then sameSiteReq args
@@ -799,6 +801,16 @@ dispatch op args =
   adsActionReq : List Str → Str
   adsActionReq (on ∷ h ∷ p ∷ []) = adsActionOut (AdsOff.action (eqStr on (toList "1")) (AdsOff.kindOf h p))
   adsActionReq _ = errorReply "BadRequest"
+
+  -- cookiechange <live before 0|1> <live after 0|1> → yes|no (Cookies.changeEvent)
+  cookieChangeReq : List Str → Str
+  cookieChangeReq (b ∷ a ∷ []) = out (if changeEvent (eqStr b (toList "1")) (eqStr a (toList "1")) then toList "yes" else toList "no")
+  cookieChangeReq _ = errorReply "BadRequest"
+
+  -- followed <status> <0|1 a Location that resolves> → yes|no (Disposition.followed)
+  followedReq : List Str → Str
+  followedReq (st ∷ l ∷ []) = out (if Disposition.followed st (eqStr l (toList "1")) then toList "yes" else toList "no")
+  followedReq _ = errorReply "BadRequest"
 
   -- sameoriginmode <Sec-Fetch-Mode> <client origin> <target origin> → yes|no (Fetch.sameOriginModeFails)
   sameOriginModeReq : List Str → Str

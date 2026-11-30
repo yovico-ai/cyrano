@@ -157,10 +157,15 @@ const EVAL_PREAMBLE =
     'catch(_e){}return null})(' + EVAL_GLOBAL + '),' +
     '$__crn_key__=' + EVAL_GLOBAL + '.$__crn_key__||0;';
 
-/** Where the preamble goes: after a leading "use strict" directive, which must stay first. */
-function preambleOffset(code: string): number {
-    const m = /^\s*(['"])use strict\1[ \t]*;?/.exec(code);
-    return m ? m[0].length : 0;
+/**
+ * Where the preamble goes: after a leading "use strict" directive, which must
+ * stay first — and whether the preamble must end it: a directive ended by its
+ * line break, not a semicolon, has the preamble before that break, and
+ * `'use strict' var …` does not parse (nbg.gr's script text).
+ */
+function preambleOffset(code: string): { at: number; end: boolean } {
+    const m = /^\s*(['"])use strict\1[ \t]*(;?)/.exec(code);
+    return m ? { at: m[0].length, end: m[2] === "" } : { at: 0, end: false };
 }
 
 /** The preamble as a marked insertion: it adds no line, and `original` removes it. */
@@ -173,8 +178,8 @@ function preambleOffset(code: string): number {
 const WITH_HOLDER = 'var _crn$g={$rewriter:$rewriter,$__crn_key__:$__crn_key__};';
 
 function withEvalPreamble(code: string, functionBody: boolean): string {
-    const at = preambleOffset(code);
-    const pre = EVAL_PREAMBLE + (functionBody && sIncludes(code, "_crn$g") ? WITH_HOLDER : "");
+    const { at, end } = preambleOffset(code);
+    const pre = (end ? ";" : "") + EVAL_PREAMBLE + (functionBody && sIncludes(code, "_crn$g") ? WITH_HOLDER : "");
     return code.slice(0, at) + fragment(pre, "") + code.slice(at);
 }
 

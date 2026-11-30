@@ -1318,9 +1318,9 @@
   "url": "https://www.rugerforum.net/",
   "why": "direct: empty 202 (an interstitial); proxied: empty 202 (an interstitial)",
   "from": "live-compare",
-  "seen": "2026-11-30T03:18",
+  "seen": "2026-11-30T14:21",
   "how": "assist",
-  "times": 6
+  "times": 7
  },
  {
   "url": "https://www.dieselplace.com/threads/injector-sleeve-leaking-coolant.16271/",
@@ -1789,6 +1789,426 @@
   "why": "direct: refused (403); proxied: refused (403)",
   "from": "live-compare",
   "seen": "2026-11-30T03:29",
+  "how": "assist"
+ },
+ {
+  "url": "https://s.dto.jp/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T04:15",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.monsterindia.com/",
+  "why": "direct: challenge page: \"Access Denied\"; proxied: challenge page: \"Access Denied\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T04:25",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.feelunique.com/",
+  "why": "direct: challenge page: \"Access Denied\"; proxied: challenge page: \"Access Denied\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T04:37",
+  "how": "assist"
+ },
+ {
+  "url": "https://newtoki1.org/",
+  "why": "direct: challenge page: \"Access denied | Cloudflare\"; proxied: challenge page: \"Access denied | Cloudflare\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T04:51",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.restorationhardware.com/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T04:54",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.game-debate.com/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T05:08",
+  "how": "assist"
+ },
+ {
+  "url": "https://supplier.meesho.com/",
+  "why": "direct: challenge page: \"Access Denied\"; proxied: challenge page: \"Access Denied\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T05:25",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.betano.bet.ar/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T05:35",
+  "how": "assist"
+ },
+ {
+  "url": "https://nustargame.com/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T05:48",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.goethe.de/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T05:53",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.kicker.de/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T05:57",
+  "how": "assist"
+ },
+ {
+  "url": "https://okht.xorza.vip/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T06:05",
+  "how": "assist"
+ },
+ {
+  "url": "https://sexvietdam.blog/",
+  "why": "direct: challenge page: \"Attention Required! | Cloudflare\"; proxied: challenge page: \"Attention Required! | Cloudflare\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T06:18",
+  "how": "assist"
+ },
+ {
+  "url": "https://sigizikesga.kemkes.go.id/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T06:23",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.immobiliare.it/",
+  "why": "direct: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T06:32",
+  "how": "assist"
+ },
+ {
+  "url": "https://heovl.im/",
+  "why": "direct: challenge page: \"Attention Required! | Cloudflare\"; proxied: challenge page: \"Attention Required! | Cloudflare\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T06:46",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.lequipe.fr/",
+  "why": "direct: challenge page: \"Access Denied\"; proxied: challenge page: \"Access Denied\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T07:05",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.leroymerlin.es/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T07:06",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.rona.ca/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T07:19",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.argos.co.uk/",
+  "why": "direct: challenge page: \"Access Denied\"; proxied: challenge page: \"Access Denied\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T07:23",
+  "how": "assist"
+ },
+ {
+  "url": "https://myreadingmanga.info/",
+  "why": "direct: challenge page: \"Just a moment...\"; proxied: challenge page: \"Just a moment...\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T07:33",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.ebay.co.uk/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T07:40",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.casinoplus.com.ph/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T07:57",
+  "how": "assist"
+ },
+ {
+  "url": "https://e-okul.meb.gov.tr/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T08:06",
+  "how": "assist"
+ },
+ {
+  "url": "https://mobile-x5.simontokx.asia/",
+  "why": "direct: challenge page: \"Just a moment...\"; proxied: challenge page: \"Just a moment...\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T08:15",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.fangraphs.com/",
+  "why": "direct: challenge page: \"Just a moment...\"; proxied: challenge page: \"Just a moment...\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T08:28",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.net-a-porter.com/",
+  "why": "direct: challenge page: \"Access Denied\"; proxied: challenge page: \"Access Denied\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T08:31",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.torrid.com/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T08:31",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.arrow.com/",
+  "why": "direct: challenge page: \"Access Denied\"; proxied: challenge page: \"Access Denied\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T08:44",
+  "how": "assist"
+ },
+ {
+  "url": "https://jp.spankbang.com/",
+  "why": "direct: challenge page: \"Just a moment...\"; proxied: challenge page: \"Just a moment...\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T08:46",
+  "how": "assist"
+ },
+ {
+  "url": "https://rsch.jp/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T09:06",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.betano.pe/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T09:26",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.ebay.it/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T09:32",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.navitime.co.jp/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T09:56",
+  "how": "assist"
+ },
+ {
+  "url": "https://m.site777.jp/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T10:09",
+  "how": "assist"
+ },
+ {
+  "url": "https://wikitravel.org/",
+  "why": "direct: challenge page: \"Just a moment...\"; proxied: challenge page: \"Just a moment...\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T10:15",
+  "how": "assist"
+ },
+ {
+  "url": "https://bingoplus.com/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T10:16",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.cityheaven.net/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T10:16",
+  "how": "assist"
+ },
+ {
+  "url": "https://zozo.jp/",
+  "why": "direct: challenge page: \"Access Denied\"; proxied: challenge page: \"Access Denied\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T10:27",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.cpu-world.com/",
+  "why": "direct: challenge page: \"Access denied\"; proxied: challenge page: \"Access denied\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T11:12",
+  "how": "assist"
+ },
+ {
+  "url": "https://form.kemkes.go.id/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T11:13",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.ebay.de/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T11:27",
+  "how": "assist"
+ },
+ {
+  "url": "https://spankbang.com/",
+  "why": "direct: challenge page: \"Just a moment...\"; proxied: challenge page: \"Just a moment...\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T11:28",
+  "how": "assist"
+ },
+ {
+  "url": "https://return.gst.gov.in/",
+  "why": "direct: challenge page: \"Goods & Services Tax (GST) | Access Denied\"; proxied: challenge page: \"Goods & Services Tax (GST) | Access Denied\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T11:30",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.meesho.com/",
+  "why": "direct: challenge page: \"Access Denied\"; proxied: challenge page: \"Access Denied\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T11:36",
+  "how": "assist"
+ },
+ {
+  "url": "https://vnsextop1.com/",
+  "why": "direct: challenge page: \"Attention Required! | Cloudflare\"; proxied: challenge page: \"Attention Required! | Cloudflare\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T11:40",
+  "how": "assist"
+ },
+ {
+  "url": "https://scholar.google.com/",
+  "why": "direct: refused (429); proxied: refused (429)",
+  "from": "live-compare",
+  "seen": "2026-11-30T11:40",
+  "how": "assist"
+ },
+ {
+  "url": "https://winner.bet/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T11:48",
+  "how": "assist"
+ },
+ {
+  "url": "https://static.ptgaming.ph/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T11:51",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.emag.ro/",
+  "why": "direct: challenge page: \"eMAG Captcha\"; proxied: challenge page: \"eMAG Captcha\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T12:05",
+  "how": "assist"
+ },
+ {
+  "url": "https://javsub.blog/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T12:05",
+  "how": "assist"
+ },
+ {
+  "url": "https://sp.oddspark.com/",
+  "why": "direct: challenge page: \"Access Denied\"; proxied: challenge page: \"Access Denied\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T12:11",
+  "how": "assist"
+ },
+ {
+  "url": "https://login.caixa.gov.br/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T12:16",
+  "how": "assist"
+ },
+ {
+  "url": "https://visual.ly/",
+  "why": "direct: challenge page: \"Just a moment...\"; proxied: challenge page: \"Just a moment...\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T12:48",
+  "how": "assist"
+ },
+ {
+  "url": "https://dash.packzy.com/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T12:56",
+  "how": "assist"
+ },
+ {
+  "url": "https://jp.indeed.com/",
+  "why": "direct: challenge page: \"Just a moment...\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T13:05",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.ratp.fr/",
+  "why": "direct: challenge page: \"Just a moment...\"; proxied: challenge page: \"Just a moment...\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T13:27",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.hm.com/",
+  "why": "direct: challenge page: \"Access Denied\"; proxied: challenge page: \"Access Denied\"",
+  "from": "live-compare",
+  "seen": "2026-11-30T13:59",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.autozone.com/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T14:22",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.thestreet.com/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-30T14:35",
   "how": "assist"
  }
 ]

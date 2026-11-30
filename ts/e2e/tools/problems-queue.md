@@ -1721,3 +1721,45 @@ BroadcastChannel across sites, window.name across a cross-site navigation, perf 
   operations and a cross-realm setPrototypeOf per wrapped member). Candidate for a focused optimization.
 - Cookie path fixed separately: one native jar read per page read (was two), and an unchanged jar is
   not re-absorbed (absorbInbox / unchan / stateOf 130 ms → ~15 ms per 8 s of foxnews).
+
+### https://www.tigerdroppings.com/ (also freep.com) — a cross-origin frame keeps its about:blank realm
+Status: open (found 2026-11-30, top-sites walk).
+- The page's anti-adblock bundle (d3bcyefs5op5bm.cloudfront.net b-….js) patches Node methods
+  (`removeChild`, `appendChild`) on every frame it reaches, in a try whose catch expects
+  "cross-origin". It reaches Google's sodar frame (ep2.adtrafficquality.google) while that frame is
+  still on its initial about:blank. Directly, the navigation to the cross-origin runner creates a new
+  Window, so the patches vanish. Proxied, the navigation is same-origin to the browser, so HTML reuses
+  the initial about:blank's Window: the runner runs in the patched realm, and its own `removeChild`
+  call lands in the page's patch. That patch reads `Nk.document` through our cross-origin view and
+  throws "Blocked a frame…" (proxied-only pageerror).
+- General: any change a parent makes to a frame's about:blank realm survives into the frame's
+  cross-origin document. Not a URL bug; the page-cannot-tell gap is the framed page's.
+- Possible fix: note when page code reaches a frame's realm while it is pending a navigation to another
+  original origin (the view forwards to it; also contentDocument / defaultView), and at that frame's
+  bootstrap, if exposed, replace the document (`location.replace`) so the browser makes a fresh Window.
+  Costs a second load for such frames only. Host-per-site would solve it outright.
+
+### https://shopee.com.br/ (and shopee.co.id) — reload loop through the proxy
+Status: open (found 2026-11-30, top-sites walk).
+- This IP is flagged: directly, stock Chrome goes to /verify/traffic?anti_bot_tracking_id=… (push), then
+  /verify/captcha (replace). Through the proxy the page replaces itself with absolute
+  "https://shopee.com.br/" about 2.4 s in, again and again: 115 document loads in a minute, blank page.
+- That navigation comes from the anti-bot module shopee__web_enhance_sap (an eval-driven VM) and is
+  caught by the navigation net (its destination is off the proxy's origin: code no rule saw). No request
+  fails before it, and only four ordinary cookie writes happen. What the VM reads that differs is not
+  found yet.
+- Next: needs a session the anti-bot does not flag (a person, real Chrome), or the VM's reads
+  diffed direct vs proxied (count its native calls, as for Turnstile).
+
+### "Cannot read properties of undefined (reading 'P')" — Google sign-in button (edjoin.org, zeenews, imlive, thebetterindia, valueresearchonline, abide.com)
+Status: open, partly fixed (2026-11-30).
+- GSI's button frame (accounts.google.com/gsi/button, its inline credential_button_library) measures its
+  button `div` (offsetWidth / offsetHeight). When either is 0 it retries with `setTimeout(this.u, 50)`,
+  unbound, so the retry throws on `this.h.P`. Directly the first measurement is non-zero; through the
+  proxy it is 0 at first: the frame lays the button out later (likely its styles arrive later). A race
+  whose odds the proxy changes, not a wrong value.
+- Fixed on the way: IdentityProvider.getUserInfo (the personalized button) rejected at once through the
+  proxy (the frame's origin is the proxy's); Chrome rejects after ~400 ms with NetworkError "Error
+  retrieving user info." (measured). It now answers so, and never calls the native (which would fetch
+  the provider's files outside the proxy).
+- Next: time the button frame's loads direct vs proxied (its stylesheet, fonts) to see what lays it out late.

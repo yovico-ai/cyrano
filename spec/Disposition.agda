@@ -360,3 +360,29 @@ isPrefetch v = eqStr (trim (upTo v)) (toList "prefetch")
 judgedDest : Maybe Str → Maybe Str → Maybe Str
 judgedDest (just d) (just p) = if eqStr (map lowerAscii d) (toList "empty") ∧ isPrefetch p then just (toList "document") else just d
 judgedDest sfd _ = sfd
+
+------------------------------------------------------------------------
+-- A redirect the browser follows: its body is never read. Chromium
+-- follows 301, 302, 303, 307 and 308 when a Location resolves (a
+-- navigation, fetch in any redirect mode — "manual" reads an opaque
+-- redirect, no body —, XHR); it neither decodes nor shows that body. So
+-- the proxy passes it as the origin sent it, whatever the request is for
+-- (asIs): read and rewritten, a body that does not decode as its
+-- Content-Encoding says — a 302 labelled gzip with plain HTML in it, which
+-- Chromium follows — failed the response (secure.therapservices.net, a
+-- 502). A 3xx without a Location that resolves is a response like any
+-- other (Chromium renders it).
+-- status: the status code's text; locates: a Location that resolves.
+followed : Str → Bool → Bool
+followed status locates = locates ∧ inS status ("301" ∷ "302" ∷ "303" ∷ "307" ∷ "308" ∷ [])
+
+bodyKind : Str → Bool → Kind → Kind
+bodyKind status locates k = if followed status locates then asIs else k
+
+-- A followed redirect's body is passed as sent, whatever else says.
+followedAsIs : ∀ k → bodyKind (toList "302") true k ≡ asIs
+followedAsIs _ = refl
+
+-- Without a Location that resolves, nothing changes.
+unlocatedKept : ∀ s k → bodyKind s false k ≡ k
+unlocatedKept _ _ = refl

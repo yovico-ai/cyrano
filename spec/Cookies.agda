@@ -37,6 +37,7 @@ open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Nat.Base using (ℕ; zero; suc; _+_; _<ᵇ_; _≤ᵇ_)
 open import Data.Product.Base using (_×_; _,_)
 open import Data.String.Base using (toList)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import Scheme
 open import Url
@@ -657,3 +658,23 @@ markedCookies false cors credentialed sameOrigin = elementCookies cors credentia
 -- a cookie written just before the socket was missing from the handshake;
 -- an upgrade's cookies were dropped). Checked in Chromium:
 -- websocket-cookies-vs-chromium.
+
+------------------------------------------------------------------------
+-- cookieStore's change events (Chromium, measured: cookie-change-events-
+-- vs-chromium). The runtime makes them from its memory's changes (the
+-- browser's own list the channel): a write is an event when a live cookie
+-- of its identity was there before it or is there after it — so every
+-- overwrite is one, even of the same value, and an expired write is a
+-- deletion only of a cookie that was there. Deleting what is not there
+-- changes nothing and fires nothing: an event per write made
+-- microsoft.com's change listener, which deletes its absent _uet cookies,
+-- loop for ever (the page's main thread never came back).
+changeEvent : Bool → Bool → Bool
+changeEvent liveBefore liveAfter = liveAfter ∨ liveBefore
+
+deletingNothingIsSilent : changeEvent false false ≡ false
+deletingNothingIsSilent = refl
+
+aLiveWriteIsAnEvent : ∀ b → changeEvent b true ≡ true
+aLiveWriteIsAnEvent false = refl
+aLiveWriteIsAnEvent true  = refl
