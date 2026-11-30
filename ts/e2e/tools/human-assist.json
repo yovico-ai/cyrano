@@ -1318,9 +1318,9 @@
   "url": "https://www.rugerforum.net/",
   "why": "direct: empty 202 (an interstitial); proxied: empty 202 (an interstitial)",
   "from": "live-compare",
-  "seen": "2026-11-28T18:00",
+  "seen": "2026-11-29T23:08",
   "how": "assist",
-  "times": 2
+  "times": 3
  },
  {
   "url": "https://www.dieselplace.com/threads/injector-sleeve-leaking-coolant.16271/",
@@ -1453,6 +1453,272 @@
   "why": "proxied: challenge page: \"Just a moment...\"",
   "from": "live-compare",
   "seen": "2026-11-28T18:33",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.ebay.ie/sch/267/i.html?_nkw=lipstick+eraser",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-28T19:09",
+  "how": "assist"
+ },
+ {
+  "url": "https://boards.weddingbee.com/topic/help-my-dress-looks-lumpy-and-wrinkled/",
+  "why": "direct: challenge page: \"Just a moment...\"; proxied: challenge page: \"Just a moment...\"",
+  "from": "live-compare",
+  "seen": "2026-11-28T20:36",
+  "how": "assist"
+ },
+ {
+  "url": "https://database-of-powers-and-abilities.fandom.com/wiki/Vibrokinesis",
+  "why": "proxied: challenge page: \"Just a moment...\"",
+  "from": "live-compare",
+  "seen": "2026-11-28T21:23",
+  "how": "assist"
+ },
+ {
+  "url": "https://darkestdungeon.fandom.com/wiki/Stun",
+  "why": "direct: challenge page: \"Just a moment...\"; proxied: challenge page: \"Just a moment...\"",
+  "from": "live-compare",
+  "seen": "2026-11-28T23:04",
+  "how": "assist"
+ },
+ {
+  "url": "https://yarn.co/yarn-clip/db51513b-8c41-409a-b01a-af7412cdb0d4",
+  "why": "direct: challenge page: \"Just a moment...\"",
+  "from": "live-compare",
+  "seen": "2026-11-28T23:13",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.askandyaboutclothes.com/threads/seersucker-fashion-faux-pas-or-not.107005/page-2",
+  "why": "direct: empty 202 (an interstitial); proxied: empty 202 (an interstitial)",
+  "from": "live-compare",
+  "seen": "2026-11-28T23:16",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.juniorminingnetwork.com/junior-miner-news/press-releases/3396-nyse/uamy/206855-united-states-antimony-corporation-announces-today-wet-commissioning-of-its-radersburg-flotation-mill.html",
+  "why": "direct: challenge page: \"Just a moment...\"; proxied: challenge page: \"Just a moment...\"",
+  "from": "live-compare",
+  "seen": "2026-11-28T23:30",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.studocu.com/fr/document/universite-toulouse-i-capitole/histoire/art-burrows-the-ubiquitous-adze-ancient-egyptian-woodworking-techniques/167302183",
+  "why": "direct: challenge page: \"Just a moment...\"; proxied: challenge page: \"Just a moment...\"",
+  "from": "live-compare",
+  "seen": "2026-11-29T01:10",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.tripadvisor.com.tw/LocationPhotoDirectLink-g294217-d14003559-i491069782-Popinjays-Hong_Kong.html",
+  "why": "proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-29T01:53",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.ubuy.tg/en/product/PTEL6GBXS-8-gallon-waste-oil-drain-portable-oil-drain-container-change-tank-air-operated-fluid-drain-disposal-waste-oil-drain-change-tank-with-15-funnel",
+  "why": "direct: challenge page: \"Just a moment...\"; proxied: challenge page: \"Just a moment...\"",
+  "from": "live-compare",
+  "seen": "2026-11-29T02:19",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.urologyhealth.org/urology-a-z/u/urethral-stricture-disease",
+  "why": "direct: challenge page: \"Sucuri Website Firewall - Access Denied\"; proxied: challenge page: \"Sucuri Website Firewall - Access Denied\"",
+  "from": "live-compare",
+  "seen": "2026-11-29T03:51",
+  "how": "assist"
+ },
+ {
+  "url": "https://lastnames.myheritage.com/_Incapsula_Resource?SWUDNSAI=31&xinfo=49-66306172-0%200NNN%20RT%281795927839254%2079%29%20q%280%20-1%20-1%200%29%20r%280%20-1%29%20B12%2811%2c19653630%2c0%29%20U5&incident_id=361000480218702404-327822492811463729&edet=12&cinfo=0b000000&rpinfo=0&cts=GRDV0W3kPgQyRwqOx78W9avtvuqeZ7trGzJ%2bC2z%2bLsoKgGfFNgFp6j8WYG11yuIK&cip=99.18.75.74&mth=GET",
+  "why": "direct: challenge page: \"lastnames.myheritage.com Additional security check is required\"; proxied: challenge page: \"lastnames.myheritage.com Additional security check is required\"",
+  "from": "live-compare",
+  "seen": "2026-11-29T04:51",
+  "how": "assist"
+ },
+ {
+  "url": "https://warhammer-40k-darktide.fandom.com/wiki/Acolyte_Exemplars",
+  "why": "proxied: challenge page: \"Just a moment...\"",
+  "from": "live-compare",
+  "seen": "2026-11-29T05:00",
+  "how": "assist"
+ },
+ {
+  "url": "https://forums.hardwarezone.com.sg/threads/china-launches-historic-mission-to-retrieve-samples-from-far-side-of-the-moon.7025795/",
+  "why": "direct: empty 202 (an interstitial)",
+  "from": "live-compare",
+  "seen": "2026-11-29T05:16",
+  "how": "assist"
+ },
+ {
+  "url": "https://news.hrvh.org/veridian/?a=d&d=idaibcdj19240229.1.1",
+  "why": "direct: refused (405); proxied: refused (405)",
+  "from": "live-compare",
+  "seen": "2026-11-29T05:59",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.wordmine.info/english/words-in-the-word/supervillains",
+  "why": "proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-29T09:13",
+  "how": "assist"
+ },
+ {
+  "url": "https://forums.sailinganarchy.com/threads/big-roach.135117/",
+  "why": "proxied: empty 202 (an interstitial)",
+  "from": "live-compare",
+  "seen": "2026-11-29T09:42",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.basspro.com/p/mepps-timber-doodle",
+  "why": "direct: challenge page: \"Access Denied\"; proxied: challenge page: \"Access Denied\"",
+  "from": "live-compare",
+  "seen": "2026-11-29T10:24",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.hyundai-forums.com/threads/mighty-jump-starter.151665/",
+  "why": "direct: empty 202 (an interstitial); proxied: empty 202 (an interstitial)",
+  "from": "live-compare",
+  "seen": "2026-11-29T10:35",
+  "how": "assist"
+ },
+ {
+  "url": "https://ulukau.org/gsdl2.80/cgi-bin/library?e=d-10000-00---off-0supercol--00-2--0-10-0---0-0prompt-10---4-------0-1l--10-en-50---20-help---00-3-1-00-0-0-01-1-0utfZz-8-00&cl=CL1.2&d=beckwit1",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-29T13:15",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.unaoc.org/repository/Esposito_Jihad_Holy_Unholy.pdf",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-29T13:29",
+  "how": "assist"
+ },
+ {
+  "url": "https://scienceexchange.caltech.edu/topics/voting-elections/voter-fraud-registration-elections",
+  "why": "direct: challenge page: \"Just a moment...\"",
+  "from": "live-compare",
+  "seen": "2026-11-29T13:51",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.fs.usda.gov/wildflowers/plant-of-the-week/Catalpa-speciosa.shtml",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-29T14:38",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.goinggoinggone.com/f/womens-loose-sweatpants-pants-3543-4971-202063",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-29T16:40",
+  "how": "assist"
+ },
+ {
+  "url": "https://oots.fandom.com/wiki/Free_City_of_Doom",
+  "why": "proxied: challenge page: \"Just a moment...\"",
+  "from": "live-compare",
+  "seen": "2026-11-29T17:18",
+  "how": "assist"
+ },
+ {
+  "url": "https://techxplore.com/news/2025-10-crosswalk-drivers-flummoxed-pedestrian-hybrid.html",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-29T17:23",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.diligentusa.com/services/warehouse-distribution-network-services/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-29T17:42",
+  "how": "assist"
+ },
+ {
+  "url": "https://tw.123rf.com/photo_250267441_ostrich-displays-curiosity-as-it-extends-its-long-neck-forward-showing-its-unique-features-against.html",
+  "why": "direct: refused (405); proxied: refused (405)",
+  "from": "live-compare",
+  "seen": "2026-11-29T18:09",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.basketballnetwork.net/off-the-court/larry-bird-on-nba-officiating-getting-out-of-control-with-technical-fouls-for-trash-talk",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-29T18:42",
+  "how": "assist"
+ },
+ {
+  "url": "https://saltinho.sp.gov.br/paginas/portal/noticia?id=760",
+  "why": "direct: challenge page: \"Attention Required! | Cloudflare\"; proxied: challenge page: \"Attention Required! | Cloudflare\"",
+  "from": "live-compare",
+  "seen": "2026-11-29T21:30",
+  "how": "assist"
+ },
+ {
+  "url": "https://batu.jatimtimes.com/baca/251652/20211012/075100/minum-kopi-campur-keju-racikan-aneh-tapi-bikin-lebih-nikmat-dan-diklaim-menyehatkan",
+  "why": "direct: challenge page: \"Attention Required! | Cloudflare\"; proxied: challenge page: \"Attention Required! | Cloudflare\"",
+  "from": "live-compare",
+  "seen": "2026-11-29T21:53",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.hentai.name/",
+  "why": "direct: challenge page: \"Just a moment...\"; proxied: challenge page: \"Just a moment...\"",
+  "from": "live-compare",
+  "seen": "2026-11-29T22:44",
+  "how": "assist"
+ },
+ {
+  "url": "https://fudemaka57.exblog.jp/26799666/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-29T22:47",
+  "how": "assist"
+ },
+ {
+  "url": "https://satintas.com.br/loja/page/653/?srsltid=AY6E963VPk0mmHdS5ybTf3_yczgFnxD-GA2Ebl0Sc8mknIgXktlvpZk3",
+  "why": "direct: challenge page: \"Attention Required! | Cloudflare\"; proxied: challenge page: \"Attention Required! | Cloudflare\"",
+  "from": "live-compare",
+  "seen": "2026-11-29T22:49",
+  "how": "assist"
+ },
+ {
+  "url": "https://arionplay.com/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-29T23:05",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.fineartamerica.com/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-29T23:44",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.leroymerlin.fr/",
+  "why": "direct: refused (403); proxied: refused (403)",
+  "from": "live-compare",
+  "seen": "2026-11-29T23:44",
+  "how": "assist"
+ },
+ {
+  "url": "https://www.avsforum.com/",
+  "why": "direct: empty 202 (an interstitial); proxied: empty 202 (an interstitial)",
+  "from": "live-compare",
+  "seen": "2026-11-29T23:50",
   "how": "assist"
  }
 ]

@@ -24,6 +24,7 @@
 
 import { SafeMap, SafeWeakMap, nO, ncall, sIncludes, sStarts } from "./intrinsics";
 import { trusted } from "./trusted";
+import { sriWritten } from "../url/sri";
 import { MARK, original } from "../js/marks";
 import { sharedData } from "./shared";
 
@@ -108,6 +109,22 @@ export function heldAttr(el: Element, name: string): string | null {
 export function holdAttr(el: Element, name: string, value: string): void {
     if (!nat) { el.setAttribute(name, value); return; }
     ncall(nat.setAttribute, el, name, value);
+}
+
+/**
+ * Sets again an attribute the element already holds, the runtime's own
+ * rewrite of what the page wrote (its URL re-marked: integrity or a
+ * referrer policy set after it). A script's URL is a Trusted Types sink;
+ * the page's value passed it, so the rewrite goes in as a trusted value of
+ * the runtime's policy (spec/Sri.agda written: remarked). A string is
+ * refused under enforcement: reCAPTCHA's api.js sets integrity after its
+ * trusted src.
+ */
+export function reholdAttr(el: Element, name: string, value: string): void {
+    const svg = el.namespaceURI === "http://www.w3.org/2000/svg";
+    const tag = svg ? el.localName : el.localName.toLowerCase();
+    const asTrusted = sriWritten(svg, tag, lower(name), "remarked") === "trusted";
+    holdAttr(el, name, asTrusted ? trusted(el.ownerDocument?.defaultView ?? globalThis, "ScriptURL", value) as string : value);
 }
 
 /** Records that `el` now holds `now` for `name`, where the page wrote `was`. */

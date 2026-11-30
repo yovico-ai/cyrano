@@ -240,6 +240,8 @@ async function visit(browser, url, viaProxy) {
       // (a proxied URL's path writes '%' as %25: read back)
       .replace(/https?:\/\/localhost:\d+\/cyrano\/(https?)(?:![a-z-]+)*\/([^\s'")?#]*)/g, (_m, sch, rest) => `${sch}://${rest.replace(/%25/g, "%")}`)
       .replace(/blob:[^\s'")]+/g, "blob:")
+      // A random hex label (a safeframe's origin, per ad slot) differs run to run.
+      .replace(/\b[0-9a-f]{16,}\b/g, "#")
       // A request that fails upstream (no such host, refused, CORS, ORB) is
       // a closed connection through the proxy (ERR_EMPTY_RESPONSE) and its
       // own net error direct: page code sees the same failure.

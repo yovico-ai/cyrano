@@ -415,6 +415,7 @@ dispatch op args =
   else if eqStr op (toList "sripasses") then sriPassesReq args
   else if eqStr op (toList "srihonored") then sriHonoredReq args
   else if eqStr op (toList "sricarry") then sriCarryReq args
+  else if eqStr op (toList "sriwritten") then sriWrittenReq args
   else if eqStr op (toList "srifails") then sriFailsReq args
   else if eqStr op (toList "cooptoken") then coopTokenReq args
   else if eqStr op (toList "lnaspace4") then lnaSpace4Req args
@@ -771,6 +772,22 @@ dispatch op args =
   ... | Sri.inDocument = out (toList "document")
   ... | Sri.unchecked  = out (toList "unchecked")
   sriCarryReq _ = errorReply "BadRequest"
+
+  -- sriwritten <svg 0|1> <tag> <attr> <string|trusted|remarked> → string|trusted (Sri.written)
+  sriGivenOf : Str → Maybe Sri.Given
+  sriGivenOf x = if eqStr x (toList "string") then just Sri.pageString
+                 else if eqStr x (toList "trusted") then just Sri.pageTrusted
+                 else if eqStr x (toList "remarked") then just Sri.remarked else nothing
+
+  sriWrittenOut : Sri.Written → Str
+  sriWrittenOut Sri.asString  = out (toList "string")
+  sriWrittenOut Sri.asTrusted = out (toList "trusted")
+
+  sriWrittenReq : List Str → Str
+  sriWrittenReq (sv ∷ t ∷ a ∷ g ∷ []) with sriGivenOf g
+  ... | nothing = errorReply "BadRequest"
+  ... | just gv = sriWrittenOut (Sri.written (eqStr sv (toList "1")) t a gv)
+  sriWrittenReq _ = errorReply "BadRequest"
 
   -- sameoriginmode <Sec-Fetch-Mode> <client origin> <target origin> → yes|no (Fetch.sameOriginModeFails)
   sameOriginModeReq : List Str → Str

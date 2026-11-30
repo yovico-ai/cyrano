@@ -29,6 +29,7 @@ open import Data.Maybe.Base using (Maybe; just; nothing)
 open import Data.Nat.Base using (ℕ; _<ᵇ_; _≡ᵇ_)
 open import Data.Product.Base using (_×_; _,_)
 open import Data.String.Base using (toList)
+open import Relation.Binary.PropositionalEquality using (_≡_; refl)
 
 open import Url using (Str; is; isAlpha; isDigit; eqStr; lowerAscii; break; all; splitOn)
 
@@ -198,3 +199,42 @@ carry svg tag attr rels isModule =
   modulePreload : List Str → Bool
   modulePreload [] = false
   modulePreload (r ∷ rs) = eqStr r (toList "modulepreload") ∨ modulePreload rs
+
+-- A URL an element holds, handed back to its attribute by the runtime
+-- (re-marked: its integrity or referrer policy set after it, the URL
+-- rewritten again from what the page wrote). A script's URL is a Trusted
+-- Types sink (TrustedScriptURL: an HTML script's src, an SVG script's href
+-- or xlink:href). The page's own write passed that sink — through its
+-- policy, or with nothing enforced — so the runtime's rewrite of it goes
+-- in as a trusted value of the runtime's own policy: a string is refused
+-- under require-trusted-types-for, and the element kept its unmarked URL
+-- (reCAPTCHA's api.js, trustedtypes=true, sets integrity after a trusted
+-- src: boloslindosdecomer.blogspot.com; sri-vs-chromium). The page's own
+-- writes keep their kind: a string stays a string, which the sink then
+-- judges as natively (`noLaundering`).
+data Given : Set where
+  pageString pageTrusted remarked : Given
+
+data Written : Set where
+  asString asTrusted : Written
+
+-- svg, tag, attr (lowercased).
+scriptUrlSink : Bool → Str → Str → Bool
+scriptUrlSink svg tag attr =
+  eqStr tag (toList "script")
+  ∧ (if svg then eqStr attr (toList "href") ∨ eqStr attr (toList "xlink:href")
+     else eqStr attr (toList "src"))
+
+written : Bool → Str → Str → Given → Written
+written svg tag attr g = if scriptUrlSink svg tag attr then byGiven g else asString
+  where
+  byGiven : Given → Written
+  byGiven pageString  = asString
+  byGiven pageTrusted = asTrusted
+  byGiven remarked    = asTrusted
+
+-- No string the page wrote is handed to a sink as trusted.
+noLaundering : ∀ svg tag attr → written svg tag attr pageString ≡ asString
+noLaundering svg tag attr with scriptUrlSink svg tag attr
+... | true  = refl
+... | false = refl

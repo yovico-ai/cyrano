@@ -18,7 +18,7 @@ import { sriCarry, sriMark } from "../url/sri";
 import { scriptKind } from "./script-kind";
 import { documentQueryEncoder, requery } from "../url/doc-query";
 import { SafeSet, nO, ncall } from "../native/intrinsics";
-import { heldAttr, holdAttr, originalAttr, recordAttr } from "../native/originals";
+import { heldAttr, originalAttr, recordAttr, reholdAttr } from "../native/originals";
 import { wrapAccessor, wrapMethod } from "../native/surface";
 import { isReferrerPolicy } from "../url/containment";
 import { rewriteSrcsetAttribute } from "./srcset";
@@ -133,7 +133,7 @@ export function remark(el: Element, rewriteOne: RewriteOne): void {
         const was = o ? o.value : heldAttr(el, name);
         if (was === null || was === "") continue;
         const now = rewriteByKind(kindOf(el, name), was, rw, rewriteSrcsetAttribute);
-        holdAttr(el, name, now);
+        reholdAttr(el, name, now);
         recordAttr(el, name, now, was);
     }
 }

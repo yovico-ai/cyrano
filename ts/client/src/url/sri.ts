@@ -59,3 +59,19 @@ export function sriCarry(svg: boolean, tag: string, attr: string, rels: readonly
     if (tag === "link" && rels.some((r) => r === "modulepreload")) return "document";
     return "url";
 }
+
+/**
+ * How a URL is handed to an element's attribute (spec/Sri.agda written): a
+ * script's URL is a Trusted Types sink (TrustedScriptURL: an HTML script's
+ * src, an SVG script's href / xlink:href). The page's string stays a string
+ * (the sink judges it as natively); its trusted value stays trusted; the
+ * runtime's re-mark of a URL the element holds — a value that passed the
+ * sink — goes in as trusted.
+ */
+export type SriGiven = "string" | "trusted" | "remarked";
+export function sriScriptUrlSink(svg: boolean, tag: string, attr: string): boolean {
+    return tag === "script" && (svg ? attr === "href" || attr === "xlink:href" : attr === "src");
+}
+export function sriWritten(svg: boolean, tag: string, attr: string, given: SriGiven): "string" | "trusted" {
+    return sriScriptUrlSink(svg, tag, attr) && given !== "string" ? "trusted" : "string";
+}

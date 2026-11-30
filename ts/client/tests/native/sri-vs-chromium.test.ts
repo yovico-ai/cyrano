@@ -64,6 +64,30 @@ window.out = new Promise((done) => addEventListener("load", async () => {
 }));
 </script>`;
 
+// A page enforcing Trusted Types gives a script its URL through its policy,
+// then sets integrity (or referrerPolicy): the runtime marks the URL again,
+// and must hand the sink a trusted value — a string was refused, and
+// reCAPTCHA's api.js (trustedtypes=true) never loaded its script
+// (boloslindosdecomer.blogspot.com).
+const TT_PAGE = `<!doctype html><script>
+window.out = new Promise((done) => addEventListener("load", async () => {
+  setTimeout(() => done({ timedOut: true }), 5000);
+  const v = []; document.addEventListener("securitypolicyviolation", (e) => v.push(e.violatedDirective));
+  const p = trustedTypes.createPolicy("p", { createScriptURL: (s) => s });
+  const add = (k, set) => new Promise((r) => { const s = document.createElement("script"); s.dataset.k = k;
+    try { s.src = p.createScriptURL("/s.js?" + k); set(s); } catch (e) { return r(k + ":threw " + e.name); }
+    s.onload = () => r(k + ":load"); s.onerror = () => r(k + ":error"); document.head.append(s); });
+  const o = { res: [
+    await add("ttIntegrity", (s) => { s.integrity = "sha256-${S256}"; }),
+    await add("ttIntegrityAttr", (s) => { s.setAttribute("integrity", "sha256-${S256}"); }),
+    await add("ttReferrer", (s) => { s.referrerPolicy = "no-referrer"; }),
+  ] };
+  await new Promise((r) => setTimeout(r, 100));
+  o.violations = v; o.ran = (window.ran || []).slice().sort();
+  done(o);
+}));
+</script>`;
+
 describe.skipIf(!wanted)("Subresource Integrity, in Chromium, through the proxy", () => {
     let browser: Browser;
     let upstream: Server;
@@ -78,6 +102,10 @@ describe.skipIf(!wanted)("Subresource Integrity, in Chromium, through the proxy"
             if (u.pathname === "/m/main.mjs") { res.writeHead(200, { "content-type": "text/javascript" }); return res.end(MOD); }
             if (u.pathname === "/m/dep.mjs" || u.pathname === "/m/dep2.mjs") { res.writeHead(200, { "content-type": "text/javascript" }); return res.end("export const v = '" + u.pathname + "';"); }
             if (u.pathname === "/s.css") { res.writeHead(200, { "content-type": "text/css" }); return res.end(CSS); }
+            if (u.pathname === "/tt") {
+                res.writeHead(200, { "content-type": "text/html", "content-security-policy": "require-trusted-types-for 'script'; trusted-types p" });
+                return res.end(TT_PAGE);
+            }
             res.writeHead(200, { "content-type": "text/html" });
             return res.end(page(port0));
         });
@@ -116,6 +144,13 @@ describe.skipIf(!wanted)("Subresource Integrity, in Chromium, through the proxy"
         const proxied = await run(`${proxyOrigin}/cyrano/http/127.0.0.1:${port0}/page`);
         expect(direct).toMatchObject({ color: "rgb(0, 0, 0)", idl: CASES.ok, mod: ["/m/dep.mjs", "/m/dep2.mjs"] });
         expect((direct as { ran: string[] }).ran).not.toContain("bad");
+        expect(proxied).toEqual(direct);
+    }, 120_000);
+
+    it("re-marks a script's URL under Trusted Types as directly", async () => {
+        const direct = await run(`http://127.0.0.1:${port0}/tt`);
+        const proxied = await run(`${proxyOrigin}/cyrano/http/127.0.0.1:${port0}/tt`);
+        expect(direct).toMatchObject({ res: ["ttIntegrity:load", "ttIntegrityAttr:load", "ttReferrer:load"], violations: [] });
         expect(proxied).toEqual(direct);
     }, 120_000);
 });

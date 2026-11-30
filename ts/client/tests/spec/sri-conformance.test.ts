@@ -6,7 +6,7 @@
 import fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { sriCarry, sriHonored, sriMark } from "../../src/url/sri";
+import { sriCarry, sriHonored, sriMark, sriWritten } from "../../src/url/sri";
 import { OracleClient, locateOracle, oracleRequired } from "./oracle-client";
 
 const located = locateOracle();
@@ -40,6 +40,14 @@ describe.skipIf(located.skip !== "")("Subresource Integrity: spec conformance", 
             fc.array(fc.constantFrom("stylesheet", "preload", "modulepreload", "prefetch", "icon"), { maxLength: 2 }), fc.boolean(), async (svg, tag, attr, rels, mod) => {
                 const want = await oracle.ask("sricarry", [svg ? "1" : "0", tag, attr, rels.join(" "), mod ? "1" : "0"]);
                 expect(sriCarry(svg, tag, attr, rels, mod)).toBe(want);
+            }), { numRuns: 200 });
+    });
+
+    it("sriWritten is Sri.written", async () => {
+        await fc.assert(fc.asyncProperty(fc.boolean(), fc.constantFrom("script", "link", "img", "iframe", "a"), fc.constantFrom("src", "href", "xlink:href", "srcset"),
+            fc.constantFrom("string", "trusted", "remarked") as fc.Arbitrary<"string" | "trusted" | "remarked">, async (svg, tag, attr, given) => {
+                const want = await oracle.ask("sriwritten", [svg ? "1" : "0", tag, attr, given]);
+                expect(sriWritten(svg, tag, attr, given)).toBe(want);
             }), { numRuns: 200 });
     });
 });
