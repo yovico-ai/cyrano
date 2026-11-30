@@ -263,6 +263,13 @@ async function visit(browser, url, viaProxy) {
       // A framing refusal names only the refusing response's origin, which
       // proxied is the proxy's (proxy/frame_ancestors.go refuses for it).
       .replace(/^(console: Refused to display )'[^']*'( in a frame because )(it set 'X-Frame-Options' to )'[^']*'/, "$1'…'$2$3'…'")
+      // A CSP refusal the proxy enforces (csp_enforce.go) is the browser's
+      // refusal of its redirect: the console names that location, while the
+      // page's violation event names the page's URL, as directly. Console
+      // text is not the page's to read.
+      // (Chromium words it two ways: "Refused to connect to 'u' because it
+      // violates …" and "Connecting to 'u' violates …"): the directive only.
+      .replace(/^console: (?:Refused to (?:connect to|load the [a-z ]+)|Connecting to|Loading the [a-z ]+) '[^']*'(?: because it)? violates the following Content Security Policy directive: "([a-z-]+)[\s\S]*$/, "console: CSP refused ($1)")
       .replace(/^(console: Refused to display )'[^']*'( in a frame because )/, "$1'…'$2")
       // A stack's line:column are the rewritten text's (CLAUDE.md known gap):
       // the same frame, other numbers.
