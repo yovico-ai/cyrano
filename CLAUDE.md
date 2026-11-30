@@ -176,9 +176,25 @@ typeless (net/http would sniff one: `typelessWriter`).
 
 ## The portal toolbar
 
-The small control over a proxied top-level page — grip, `<<`, home, `>>`
-(`ts/client/src/ui/toolbar.ts`, spec/Toolbar.agda; `CYRANO_TOOLBAR=false`
-turns it off; `tests/native/toolbar-vs-chromium`). The page cannot tell it
+The small control over a proxied top-level page — grip, `<<`, home, ads,
+`>>` (`ts/client/src/ui/toolbar.ts`, spec/Toolbar.agda; `CYRANO_TOOLBAR=false`
+turns it off; `tests/native/toolbar-vs-chromium`).
+
+**Ads off** (spec/AdsOff.agda; Go `proxy/adsoff.go`, `server/adsoff.go`;
+`tests/native/ads-off-vs-chromium`): the toolbar's ads control sets a
+session setting (kept with the session's jar; off by default, then every
+request goes as directly — proved). With it on, Google Ad Manager's ad
+response (`/gampad/ads`) is answered in Ad Manager's own empty-slot form —
+no size, the empty flag, none of the filled slot's IDs or tokens, no
+creative (fields measured against its real empty slots) — so the page
+collapses the slot as for unsold inventory, and no impression is reported
+(no advertiser billed). Nothing is refused by URL and nothing hidden, so
+ad-block detectors (Admiral's decoy elements and fetches) see nothing.
+Header bidding (Prebid Server, Amazon TAM) goes as directly: a winning bid
+shows only as an Ad Manager line item. Not yet: a filled blank creative
+(the impression fields must come out first), AdSense, other ad servers.
+The control writes `/cyrano-ads` with a per-session token from the
+document's config (`ads`), which page code never sees. The page cannot tell it
 is there: it is no node of the page's DOM (a closed shadow root on
 `<body>`, the body's content through a slot), out of flow, styled by a
 constructed sheet of that root (its slot `all: inherit; display:

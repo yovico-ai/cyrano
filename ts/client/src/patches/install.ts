@@ -148,7 +148,7 @@ export function installPatches(
     };
     // First: the portal toolbar keeps the natives as they are now (ui/toolbar.ts).
     const toolbarHome = config.toolbar?.home;
-    if (typeof toolbarHome === "string") step("toolbar", () => installToolbar(targetWindow, toolbarHome));
+    if (typeof toolbarHome === "string") step("toolbar", () => installToolbar(targetWindow, toolbarHome, config.ads, config.apiBaseURL));
     step("patchReflection", () => patchReflection(targetWindow));
     step("patchErrorStacks", () => patchErrorStacks(targetWindow, config.apiBaseURL + config.source, unwrapOne));
     step("patchPerformanceEntryNames", () => patchPerformanceEntryNames(targetWindow, unwrapOne, rewriteOne, new URL(config.apiBaseURL).origin,

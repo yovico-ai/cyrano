@@ -17,8 +17,9 @@
 -- What is specified here is its geometry, in CSS pixels: the box is
 -- `width` wide and `height` high, at the top edge, its left edge at
 -- `left`; from the left: the grip (`gripW` pixels), the jump to the left
--- end ("<<", `jumpW`), the home button, the jump to the right end (">>",
--- the last `jumpW` pixels).
+-- end ("<<", `jumpW`), the home button, the ads control (`jumpW` pixels
+-- before the last: the session's ads-off setting, spec AdsOff), the jump
+-- to the right end (">>", the last `jumpW` pixels).
 --
 -- The cursor over it — it takes no pointer events, so the element under
 -- it would give its own — is set on the shadow host while the pointer is
@@ -55,7 +56,7 @@ rightEnd : ℕ → ℕ → ℕ
 rightEnd vw width = vw ∸ width
 
 data Region : Set where
-  outside grip toLeft home toRight : Region
+  outside grip toLeft home ads toRight : Region
 
 -- What a point of the viewport hits.
 region : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Region
@@ -64,6 +65,7 @@ region left width height gripW jumpW x y =
   then (if x <ᵇ left + gripW then grip
         else if x <ᵇ left + gripW + jumpW then toLeft
         else if (left + width) ∸ jumpW ≤ᵇ x then toRight
+        else if (left + width) ∸ (jumpW + jumpW) ≤ᵇ x then ads
         else home)
   else outside
 

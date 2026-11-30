@@ -10,6 +10,12 @@ export interface ClientConfig {
      */
     rtc?: { urls: string[]; username: string; credential: string };
     /**
+     * The session's ads-off setting (spec/AdsOff.agda) and the token its
+     * toolbar control writes it with (Go server/adsoff.go): the page's own
+     * scripts never see it.
+     */
+    ads?: { off: boolean; t: string };
+    /**
      * The single user-facing public origin for the proxy: a full URL like
      * "http://localhost:9081" or "https://proxy.example.com". This is *the*
      * canonical origin the browser sees, before any load balancer or TLS-

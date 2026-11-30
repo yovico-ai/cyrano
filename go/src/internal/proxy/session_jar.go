@@ -35,9 +35,10 @@ type SessionJar struct {
 type session struct {
 	Jar            cookiejar.Jar `json:"jar"`
 	BrowserSession string        `json:"bs"`
-	Issued         int64         `json:"bsAt"` // when the marker was issued (unix seconds)
-	MarkerSeen     bool          `json:"bsSeen"` // a request has come with it: the browser has it
-	Micro          bool          `json:"us"`     // the jar's times are µs (before 2026-11-25: ms)
+	Issued         int64         `json:"bsAt"`             // when the marker was issued (unix seconds)
+	MarkerSeen     bool          `json:"bsSeen"`           // a request has come with it: the browser has it
+	Micro          bool          `json:"us"`               // the jar's times are µs (before 2026-11-25: ms)
+	AdsOff         bool          `json:"adsOff,omitempty"` // ads off (adsoff.go): the user's setting, kept with the session
 	undelivered    []string      // inbox entries of failed responses, for the next one
 }
 
@@ -174,6 +175,31 @@ func (j *SessionJar) NoteBrowserSession(sessionID, marker string) string {
 // page most recently served to sessionID. Used to route bare-path
 // /cdn-cgi/challenge-platform/ requests from blob workers (which have no
 // Referer) back to the correct upstream.
+// AdsOff reports the session's ads-off setting (spec/AdsOff.agda; off by
+// default: every request as directly).
+func (j *SessionJar) AdsOff(sessionID string) bool {
+	if j == nil || sessionID == "" {
+		return false
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return j.get(sessionID).AdsOff
+}
+
+// SetAdsOff records the session's ads-off setting (the toolbar's control).
+func (j *SessionJar) SetAdsOff(sessionID string, on bool) {
+	if j == nil || sessionID == "" {
+		return
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	s := j.get(sessionID)
+	if s.AdsOff != on {
+		s.AdsOff = on
+		j.changed(sessionID)
+	}
+}
+
 func (j *SessionJar) StoreChallengeOrigin(sessionID, scheme, host string) {
 	if sessionID == "" {
 		return

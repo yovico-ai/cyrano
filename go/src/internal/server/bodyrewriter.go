@@ -222,6 +222,27 @@ func makeBodyRewriter(vhost *config.VHost, proxyCfg urlrewrite.ProxyConfig, logg
 		}
 		ct := resp.Header.Get("Content-Type")
 
+		// Ads off (spec/AdsOff.agda): an Ad Manager ad request is answered
+		// as when none of its slots sold — the session's setting, off by
+		// default (then nothing here applies).
+		if target != nil && jar != nil && resp.Request != nil {
+			// (resp.Request is the upstream request: its Cookie header is the
+			// site's; the session is in its context, as the director put it.)
+			sid, _ := resp.Request.Context().Value(proxy.SessionContextKey{}).(string)
+			if sid != "" && jar.AdsOff(sid) &&
+				proxy.AdActionFor(true, proxy.AdKindOf(strings.ToLower(target.Hostname()), target.EscapedPath())) == proxy.SlotsUnfilled {
+				body, err := readDecompressedBody(resp)
+				if err != nil {
+					return fmt.Errorf("read upstream body: %w", err)
+				}
+				if out, ok := proxy.GamUnfilled(body); ok {
+					body = out
+				}
+				replaceBody(resp, body)
+				return nil
+			}
+		}
+
 		// What the body is rewritten as (spec/Disposition.agda): by what
 		// the request is for — its URL's mark, else Sec-Fetch-Dest — never
 		// by changing the Content-Type; the browser decides what it runs.
@@ -1178,6 +1199,7 @@ func documentCookies(cp map[string]any, external bool, jar *proxy.SessionJar, re
 	cx := proxy.CookieCtxOf(resp.Request)
 	if !external {
 		cp["ck"] = jar.Snapshot(sid, target.String(), cx)
+		adsConfig(cp, jar, sid)
 	} else {
 		// The boot handler's snapshot, for this context (no cookie in the URL).
 		cp["cx"] = map[string]any{"t": cx.Top, "x": cx.Cross}
@@ -1257,6 +1279,7 @@ func bootHandler(jar *proxy.SessionJar, sessName string) http.Handler {
 		// and its relay credentials.
 		delete(parsed, "ck")
 		delete(parsed, "rtc")
+		delete(parsed, "ads")
 		relayConfig(parsed)
 		cx := urlrewrite.CookieCtx{}
 		if m, ok := parsed["cx"].(map[string]any); ok {
@@ -1272,6 +1295,7 @@ func bootHandler(jar *proxy.SessionJar, sessName string) http.Handler {
 		if jar != nil && sessName != "" {
 			if c, err := r.Cookie(sessName); err == nil {
 				parsed["ck"] = jar.Snapshot(c.Value, r.URL.Query().Get("u"), cx)
+				adsConfig(parsed, jar, c.Value)
 			}
 		}
 		clean, _ := json.Marshal(parsed)

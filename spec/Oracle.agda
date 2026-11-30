@@ -51,7 +51,7 @@
 --   toolbarleft <vw> <width> <start> <grab> <now> → {"out":"<left>"} (Toolbar.dragLeft)
 --   toolbarplace <vw> <width> <left>   → {"out":"<left>"} (Toolbar.placeLeft)
 --   toolbarinitial <vw> <width>        → {"out":"<left>"} (Toolbar.initialLeft)
---   toolbarregion <left> <width> <height> <grip> <jump> <x> <y> → {"out":"outside"|"grip"|"toLeft"|"home"|"toRight"}
+--   toolbarregion <left> <width> <height> <grip> <jump> <x> <y> → {"out":"outside"|"grip"|"toLeft"|"home"|"ads"|"toRight"}
 --   toolbarcursor <dragging 0|1> <left> <width> <height> <grip> <jump> <x> <y> → {"out":"page"|"grab"|"grabbing"|"pointer"}
 --   toolbarright <vw> <width>          → {"out":"<left>"} (Toolbar.rightEnd; the left end is 0)
 --   orbblocks <ct|"-"> <body>         → {"out":"yes"|"no"} (ORB blocks a cross-origin no-cors script)
@@ -222,6 +222,7 @@ import CookieDate
 import CookieJar
 open import Data.Nat.Show using () renaming (show to showNat)
 import Toolbar
+import AdsOff
 import Refresh
 import WsOrigin
 import Carry
@@ -416,6 +417,7 @@ dispatch op args =
   else if eqStr op (toList "srihonored") then sriHonoredReq args
   else if eqStr op (toList "sricarry") then sriCarryReq args
   else if eqStr op (toList "sriwritten") then sriWrittenReq args
+  else if eqStr op (toList "adsaction") then adsActionReq args
   else if eqStr op (toList "srifails") then sriFailsReq args
   else if eqStr op (toList "cooptoken") then coopTokenReq args
   else if eqStr op (toList "lnaspace4") then lnaSpace4Req args
@@ -789,6 +791,15 @@ dispatch op args =
   ... | just gv = sriWrittenOut (Sri.written (eqStr sv (toList "1")) t a gv)
   sriWrittenReq _ = errorReply "BadRequest"
 
+  -- adsaction <ads off 0|1> <host> <path> → asDirect|slotsUnfilled (AdsOff.action, AdsOff.kindOf)
+  adsActionOut : AdsOff.Action → Str
+  adsActionOut AdsOff.asDirect      = out (toList "asDirect")
+  adsActionOut AdsOff.slotsUnfilled = out (toList "slotsUnfilled")
+
+  adsActionReq : List Str → Str
+  adsActionReq (on ∷ h ∷ p ∷ []) = adsActionOut (AdsOff.action (eqStr on (toList "1")) (AdsOff.kindOf h p))
+  adsActionReq _ = errorReply "BadRequest"
+
   -- sameoriginmode <Sec-Fetch-Mode> <client origin> <target origin> → yes|no (Fetch.sameOriginModeFails)
   sameOriginModeReq : List Str → Str
   sameOriginModeReq (m ∷ c ∷ t ∷ []) = out (if Fetch.sameOriginModeFails m c t then toList "yes" else toList "no")
@@ -1105,6 +1116,7 @@ dispatch op args =
   regionName Toolbar.grip    = toList "grip"
   regionName Toolbar.toLeft  = toList "toLeft"
   regionName Toolbar.home    = toList "home"
+  regionName Toolbar.ads     = toList "ads"
   regionName Toolbar.toRight = toList "toRight"
 
   toolbarRegionReq : List Str → Str

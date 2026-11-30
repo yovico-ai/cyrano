@@ -34,9 +34,11 @@
 import { SafeWeakMap, SafeWeakSet, nO, ncall } from "../native/intrinsics";
 import { onInserted } from "../patches/dynamic-iframe";
 
-// The box: the grip, "<<", the home button, ">>" (spec region).
-export const TOOLBAR = { width: 96, height: 22, grip: 20, jump: 24 } as const;
-export type Region = "outside" | "grip" | "toLeft" | "home" | "toRight";
+// The box: the grip, "<<", the home button, the ads control, ">>" (spec region).
+export const TOOLBAR = { width: 120, height: 22, grip: 20, jump: 24 } as const;
+export type Region = "outside" | "grip" | "toLeft" | "home" | "ads" | "toRight";
+/** Where the ads control writes the session's setting (Go server.AdsOffPath). */
+const ADS_PATH = "/cyrano-ads";
 export type Cursor = "page" | "grab" | "grabbing" | "pointer";
 const STORE_KEY = "crn-toolbar-left";
 const SVG = "http://www.w3.org/2000/svg";
@@ -73,7 +75,9 @@ export function region(left: number, width: number, height: number, grip: number
     if (x < left + grip) return "grip";
     if (x < left + grip + jump) return "toLeft";
     const last = left + width - jump;
-    return (last < 0 ? 0 : last) <= x ? "toRight" : "home";
+    if ((last < 0 ? 0 : last) <= x) return "toRight";
+    const ads = left + width - 2 * jump;
+    return (ads < 0 ? 0 : ads) <= x ? "ads" : "home";
 }
 
 /** spec cursorOver: the cursor while the pointer is over a region (during a drag: wherever it is). */
@@ -100,6 +104,7 @@ ${cursor === "page" ? "" : `::slotted(*) { cursor: ${cursor} !important; }`}
 #crn-tb .g { left: 2px; opacity: 0.65; }
 #crn-tb .l { left: ${TOOLBAR.grip + 4}px; }
 #crn-tb .h { left: ${TOOLBAR.grip + TOOLBAR.jump + 6}px; }
+#crn-tb .a { left: ${TOOLBAR.width - 2 * TOOLBAR.jump + 4}px; }
 #crn-tb .r { left: ${TOOLBAR.width - TOOLBAR.jump + 4}px; }
 @media print { #crn-tb { display: none; } }
 `;
@@ -111,7 +116,7 @@ type Fn = (...a: never[]) => unknown;
  * else touches the window: it keeps the natives it uses as they are then.
  * `home`: the portal page the home button goes to.
  */
-export function installToolbar(targetWindow: Window, home: string): void {
+export function installToolbar(targetWindow: Window, home: string, ads?: { off: boolean; t: string }, apiBase?: string): void {
     let topLevel = false;
     try { topLevel = targetWindow.top === targetWindow; } catch { /* a frame */ }
     const doc = targetWindow.document;
@@ -149,6 +154,13 @@ export function installToolbar(targetWindow: Window, home: string): void {
     // portal's address does (a bare path asked for with a proxied page's
     // Referer is that page's own: spec/Route.agda).
     const open = (targetWindow as unknown as { open?: Fn }).open;
+    // The ads control's write and the reload after it: natives as they are now.
+    const nfetch = (targetWindow as unknown as { fetch?: Fn }).fetch;
+    const locationOf = nO.getOwnPropertyDescriptor(targetWindow, "location")?.get as Fn | undefined;
+    // Location's members are its own ([LegacyUnforgeable]), not its prototype's.
+    let reload: Fn | undefined;
+    try { reload = nO.getOwnPropertyDescriptor(ncall(locationOf as never, targetWindow) as object, "reload")?.value as Fn | undefined; } catch { /* none */ }
+    const then = ((targetWindow as unknown as { Promise?: { prototype: Record<string, unknown> } }).Promise?.prototype)?.["then"] as Fn | undefined;
     if (!attachShadow || !replaceSync || !adopt || !bodyOf || !rootOf || !innerWidth || !stopNow || !preventDefault || !firstChildOf || !nextSiblingOf || !nodeTypeOf || typeof open !== "function") return;
     let store: Storage | undefined;
     let getItem: Fn | undefined, setItem: Fn | undefined;
@@ -216,6 +228,9 @@ export function installToolbar(targetWindow: Window, home: string): void {
         ncall(appendChild as never, tb, svg("g", "M5 3h2v2H5zM9 3h2v2H9zM5 7h2v2H5zM9 7h2v2H9zM5 11h2v2H5zM9 11h2v2H9z"));
         ncall(appendChild as never, tb, svg("l", "M8 3 3 8l5 5 1.4-1.4L5.8 8l3.6-3.6zM13 3 8 8l5 5 1.4-1.4L10.8 8l3.6-3.6z"));
         ncall(appendChild as never, tb, svg("h", "M8 1.5 1 8h2v6h4v-4h2v4h4V8h2z"));
+        // The ads control: a badge, struck through while ads are off.
+        ncall(appendChild as never, tb, svg("a", "M1 4h14v8H1zM2.5 5.5v5h11v-5zM4 10l1.5-4h1.2L8.2 10H7.1l-.3-1H5.2l-.3 1zM5.5 8h1l-.5-1.4zM9 6h1.8a2 2 0 0 1 0 4H9zM10 7v2h.8a1 1 0 0 0 0-2z"
+            + (ads?.off ? "M.6 13.8 13.8.6l1.6 1.6L2.2 15.4z" : "")));
         ncall(appendChild as never, tb, svg("r", "M3 3l5 5-5 5-1.4-1.4L5.2 8 1.6 4.4zM8 3l5 5-5 5-1.4-1.4L10.2 8 6.6 4.4z"));
         ncall(appendChild as never, root, tb);
         slots.set(body, slot);
@@ -286,6 +301,19 @@ export function installToolbar(targetWindow: Window, home: string): void {
         if (!go || r !== d.from) return;
         if (r === "home") {
             try { ncall(open as never, targetWindow, home, "_self", "noreferrer"); } catch { /* stays */ }
+        } else if (r === "ads") {
+            // The session's setting flipped (server-side: the proxy answers
+            // ad auctions with it, spec AdsOff), then the page again.
+            if (!ads || typeof nfetch !== "function" || !reload || !locationOf || !then) return;
+            try {
+                const p = ncall(nfetch as never, targetWindow, (apiBase ?? "") + ADS_PATH, {
+                    method: "POST", credentials: "same-origin", cache: "no-store",
+                    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                    body: "off=" + (ads.off ? "0" : "1") + "&t=" + encodeURIComponent(ads.t),
+                }) as Promise<unknown>;
+                const loc = ncall(locationOf as never, targetWindow);
+                ncall(then as never, p, () => { try { ncall(reload as never, loc); } catch { /* stays */ } }, () => { /* unchanged */ });
+            } catch { /* unchanged */ }
         } else if (r === "toLeft" || r === "toRight") {
             // "<<" and ">>": to the ends of the top edge.
             left = r === "toLeft" ? 0 : rightEnd(vw(), TOOLBAR.width);

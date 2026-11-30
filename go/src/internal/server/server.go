@@ -197,6 +197,9 @@ func (s *Server) Handler() http.Handler {
 		case WorkerInitPath:
 			workerInitHandler(vhost, s.proxyEndpoints(vhost)).ServeHTTP(w, r)
 			return
+		case AdsOffPath:
+			adsOffHandler(jar, vhost.SecretCookieName).ServeHTTP(w, r)
+			return
 		}
 
 		// Browsers auto-fetch /favicon.ico on every navigation. We silence it
