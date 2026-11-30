@@ -1763,3 +1763,40 @@ Status: open, partly fixed (2026-11-30).
   retrieving user info." (measured). It now answers so, and never calls the native (which would fetch
   the provider's files outside the proxy).
 - Next: time the button frame's loads direct vs proxied (its stylesheet, fonts) to see what lays it out late.
+
+### Top-sites triage (2026-11-30): PROXY-FAIL rechecks and the "Blocked a frame" cluster — not ours
+Status: closed (not ours).
+- PROXY-FAIL rechecked on the current build: pmkisan, justjared, reserveamerica load as directly;
+  eleconomista, deadspin, nbe.com.eg, epfindia time out on `load` both sides (motherjones, enworld
+  timed out directly this time); majorleaguegaming's www answers 504 directly too (curl, an origin
+  flake); dailynayadiganta's certificate does not cover `www` (a direct Chrome refuses it too).
+- "Failed to read a named property 'addEventListener' from 'Window': Blocked a frame with origin
+  "https://<hash>.safeframe.googlesyndication.com"" (goodreturns, laughingsquid, rediff, clarin,
+  tweaktown): Index Exchange's click-tracker creative calls `top.addEventListener("blur", …)` in a
+  load listener, no try — the same SecurityError, same text, directly (top is cross-origin to a
+  safeframe either way). Ad variance: live-compare prints proxied-only errors only, so the direct
+  side's copy never shows in a walk log. (Raw stack via CDP Runtime.exceptionThrown: the caller is
+  the creative's inline script in container.html; scratchpad rawstack.cjs.) Those naming the site's
+  own origin (tigerdroppings, freep, jezebel, play.usatoday) are the frame-realm entry above.
+- Click problems (same triage): search.yahoo.com's 500 is Yahoo's own (curl directly gets 500 for
+  the same URL at times; in Chrome both sides go 307 → _bv/v.gif → 307 → 200); the 000s
+  (psu.ac.th, bell.ca, ub.ac.id, rajeduboard, lausd.net) do not answer directly either; har.com and
+  fiverr.com refuse with PerimeterX (403, _pxhd) — on human-assist.json for a stock Chrome.
+- Fixed from it (2026-11-30): ipat.jra.go.jp (`var URL` replaced the runtime's global: captured
+  globals), business.facebook.com / betpawa.ug (data: stylesheets), google.com (a style written in
+  text-node pieces), iafd.com (a pop-under's about:blank popup's native location).
+- "errors: Object" (toolbox.com; likely usertesting.com, menswearhouse.com): GTM's custom HTML tag
+  throws the same TypeError on both sides; directly it fires while the document is still loading
+  (GTM writes it with the real document.write), proxied after gtm.dom (GTM writes it through
+  postscribe, whose window.onerror rethrows each error as an object: {sa: "… - :7"}). A load-order
+  difference — gtm.js arrives later relative to the parse (1346 ms vs 1069 ms) — not a wrong value.
+  (A window.onerror that throws reports as directly: checked in Chromium.)
+- m.facebook.com / web.facebook.com "ErrorUtils caught an error": passkey conditional sign-in —
+  fixed (spec/WebAuthn.agda). web.whatsapp.com's ("storage bucket persistence denied") is logged
+  directly too (a fresh profile: persisted false both sides). womansday.com / bicycling.com "reading 'h'":
+  GSI's skipped moment after a FedCM refusal 50× faster than Chrome's — fixed (fedcm.ts delay).
+
+### thehill.com — Google's ad-quality script (pagead2.googlesyndication.com/bg/…js) escaped once
+Status: open, intermittent (gate regression 2026-11-30: 3 escapes, that script). Not reproduced
+in 12 runs since (live-compare on this build and the one before, esctrace with scrolling). Next time
+it shows: the escaping request's frame and initiator (scratchpad esctrace.cjs prints both).

@@ -214,6 +214,7 @@ open import Csp
 open import Css using (rewriteCss; cssUrls)
 import ImportMap
 import Attrs
+import WebAuthn
 import HtmlTok
 import Link
 import Disposition
@@ -604,6 +605,8 @@ dispatch op args =
   else if eqStr op (toList "urllike") then urlLikeReq args
   else if eqStr op (toList "attrkind") then attrKindReq args
   else if eqStr op (toList "urldest") then urlDestReq args
+  else if eqStr op (toList "webauthn") then webAuthnReq args
+  else if eqStr op (toList "datatext") then oneArg (λ d → Attrs.dataTextName (Attrs.dataText (destNamed d))) args
   else if eqStr op (toList "urllist") then urlListReq args
   else if eqStr op (toList "animurls") then animUrlsReq args
   else if eqStr op (toList "jsonobject") then jsonObjectReq args
@@ -2192,6 +2195,21 @@ dispatch op args =
   animUrlsReq _ = errorReply "BadRequest"
 
   -- urldest <html|svg> <tag> <attr> <rel types, space-separated> <as|->
+  -- webauthn <method> <0|1: a publicKey member> <mediation|-> → native / pending / notallowed / nothing
+  webAuthnReq : List Str → Str
+  webAuthnReq (m ∷ pk ∷ med ∷ []) = out (WebAuthn.answerName (WebAuthn.answer m (eqStr pk (toList "1")) (if eqStr med (toList "-") then [] else med)))
+  webAuthnReq _ = errorReply "BadRequest"
+
+  -- datatext <dest name|-> → js / css / - (Attrs.dataText)
+  destNamed : Str → Maybe Dest
+  destNamed t = pick allDests
+    where
+    allDests : List Dest
+    allDests = destScript ∷ destStyle ∷ destFrame ∷ destInert ∷ destImageSet ∷ destModuleWorker ∷ destCred ∷ destScriptCred ∷ destStyleCred ∷ destAnon ∷ []
+    pick : List Dest → Maybe Dest
+    pick []       = nothing
+    pick (d ∷ ds) = if eqStr t (toList (destName d)) then just d else pick ds
+
   urlDestReq : List Str → Str
   urlDestReq (n ∷ t ∷ a ∷ rel ∷ as ∷ cr ∷ []) =
     out (dname (Attrs.credDest (eqStr cr (toList "cred")) (Attrs.urlDest (if eqStr n (toList "svg") then Attrs.svgNs else Attrs.htmlNs) t a (relWords rel)

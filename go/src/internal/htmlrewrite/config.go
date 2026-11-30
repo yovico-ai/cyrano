@@ -59,6 +59,10 @@ type Config struct {
 	// a data: URL (<script src="data:…">, classic or module), the URL its
 	// base (spec/DataUrl.agda; urlrewrite.RewriteDataScript).
 	RewriteDataScript func(dataURL, text string) string
+	// RewriteDataStyle, when non-nil, is the URL a stylesheet given a data:
+	// URL gets for what it is requested for (spec Attrs.dataText;
+	// cssrewrite.DataStyle): its CSS rewritten in a data: URL, or raw.
+	RewriteDataStyle func(raw string, d urlrewrite.Dest) string
 
 	// RewriteInlineCSS, when non-nil, is invoked on:
 	//   - the text content of every <style> block

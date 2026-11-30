@@ -32,7 +32,7 @@
 //        our patched implementations.
 
 import { SafeWeakMap, SafeWeakSet, nO, nOP, nR, ncall, sLower, sStarts } from "../native/intrinsics";
-import { rewriteCssText } from "../css/rewriter";
+import { cssUrlEdits, rewriteCssText } from "../css/rewriter";
 import { defaultJsRewriteOptions, rewriteJsSource } from "../js/rewriter";
 import { captureNativeElementOps, contextOf, rewriteCspContent, rewriteHtmlString, rewriteSrcdoc, type ParseContext } from "./html-rewriter";
 import { internalsOf } from "../native/internals";
@@ -58,7 +58,7 @@ import { isReferrerPolicy, targetMarkOf } from "../url/containment";
 import { wrapAccessor, wrapMethod } from "../native/surface";
 import { injectFramesIn } from "./dynamic-iframe";
 import { rewriteImportMapText, rewriteImportMapTwin, rewriteRuleSetText } from "../url/import-map";
-import { consume, heldAttr, originalAttr, recordAttr, noteAttr, recordText, recordTextNode, textAsWritten } from "../native/originals";
+import { consume, heldAttr, heldText, originalAttr, recordAttr, noteAttr, recordText, recordTextNode, setHeldText, textAsWritten } from "../native/originals";
 import { byDefaultPolicy, isTrustedValue, trusted, trustedLike, trustedPolicyName } from "../native/trusted";
 
 /**
@@ -529,7 +529,8 @@ function patchRawText(targetWindow: Window, rewriteOne: (url: string) => string)
         save(E, key);
         wrapMethod<(...a: unknown[]) => void>(E, key, (native, self, args) => {
             if (!isEl(self) || (self.tagName !== "SCRIPT" && self.tagName !== "STYLE")) return nR.apply(native, self, args) as void;
-            return nR.apply(native, self, args.map((a) => rewriteTextNode(self, a, rewriteOne))) as void;
+            nR.apply(native, self, args.map((a) => rewriteTextNode(self, a, rewriteOne)));
+            resyncStyle(self, rewriteOne);
         });
     }
     // insertAdjacentText: text placed inside the element (afterbegin,
@@ -550,11 +551,12 @@ function patchRawText(targetWindow: Window, rewriteOne: (url: string) => string)
             }
             const text = String(args[1]);
             const raw = rawText(target, text, rewriteOne);
-            if (raw === null || raw === text) return nR.apply(native, self, [pos, text, ...args.slice(2)]) as void;
+            if (raw === null || raw === text) { nR.apply(native, self, [pos, text, ...args.slice(2)]); resyncStyle(target, rewriteOne); return; }
             nR.apply(native, self, [pos, raw, ...args.slice(2)]);
             const made = where === "afterbegin" ? self.firstChild : where === "beforeend" ? self.lastChild
                 : where === "beforebegin" ? self.previousSibling : self.nextSibling;
             if (made && made.nodeType === 3) recordTextNode(made, raw, text);
+            resyncStyle(target, rewriteOne);
         });
     }
 }
@@ -590,6 +592,7 @@ function patchTextNodeData(targetWindow: Window, rewriteOne: (url: string) => st
         const now = raw === null ? text : raw;
         ncall(nativeSet, node, now);
         recordTextNode(node, now, text);
+        resyncStyle(parent, rewriteOne);
     };
     const pageText = (node: Node): string => textAsWritten(node, ncall(nativeGet, node));
     const setter = (proto: object | undefined, key: string): void => {
@@ -628,6 +631,63 @@ function patchTextNodeData(targetWindow: Window, rewriteOne: (url: string) => st
             nR.apply(native, scratch, args);
             write(self as Node, parent, ncall(nativeGet, scratch));
         });
+    }
+}
+
+/**
+ * A <style>'s CSS is its text children's text together. A template engine
+ * writes it in pieces — `.x{background-image:url('`, the URL, `')}` as
+ * three text nodes (Google's app launcher, Wiz) — and each piece rewritten
+ * alone never sees a URL in context: the sprite loaded from its origin.
+ * After any change to them the style's text as the page wrote it is
+ * rewritten whole (cssUrlEdits: a URL's value where it stands) and each
+ * edit goes into the node its text falls in — an edit across nodes into
+ * the first, the rest of its span emptied — each node keeping its own text
+ * for read-back. One text child is rewritten as it was.
+ */
+export function resyncStyle(style: Element, rewriteOne: (url: string) => string): void {
+    if (style.namespaceURI !== "http://www.w3.org/1999/xhtml" || style.localName !== "style") return;
+    const nodes: Node[] = [];
+    for (let c = style.firstChild; c; c = c.nextSibling) if (c.nodeType === 3) nodes[nodes.length] = c;
+    if (nodes.length < 2) return;
+    const pages = nodes.map((n) => textAsWritten(n, heldText(n) ?? ""));
+    // Only a URL begun in one node and ended in another needs it: one whose
+    // text, after its last ")", ";" or "}", opens a url(, an @import or an
+    // image-set( (cheap; CSS-in-JS appends hundreds of nodes to one style).
+    let open = false;
+    for (let i = 0; i < pages.length - 1 && !open; i++) {
+        const p = pages[i]!;
+        let j = p.length - 1;
+        while (j >= 0 && p[j] !== ")" && p[j] !== ";" && p[j] !== "}") j--;
+        open = /url\(|@import|image-set\(/i.test(p.slice(j + 1));
+    }
+    if (!open) return;
+    const all = pages.join("");
+    const starts: number[] = [];
+    let s = 0;
+    for (const p of pages) { starts[starts.length] = s; s += p.length; }
+    const outs = pages.map(() => "");
+    // all[from, to), each part into the node it is in
+    const copy = (from: number, to: number): void => {
+        for (let i = 0; i < pages.length; i++) {
+            const a = Math.max(from, starts[i]!), b = Math.min(to, starts[i]! + pages[i]!.length);
+            if (a < b) outs[i] += all.slice(a, b);
+        }
+    };
+    const nodeAt = (p: number): number => {
+        for (let i = 0; i < pages.length; i++) if (p >= starts[i]! && p < starts[i]! + pages[i]!.length) return i;
+        return pages.length - 1;
+    };
+    let pos = 0;
+    for (const e of cssUrlEdits(all, rewriteOne as RewriteOne)) {
+        copy(pos, e.start);
+        outs[nodeAt(e.start)] += e.text;
+        pos = e.end;
+    }
+    copy(pos, all.length);
+    for (let i = 0; i < nodes.length; i++) {
+        if (heldText(nodes[i]!) !== outs[i]) setHeldText(nodes[i]!, outs[i]);
+        recordTextNode(nodes[i]!, outs[i]!, pages[i]!);
     }
 }
 

@@ -140,15 +140,30 @@ export function foreignLocationView(win: unknown, config: ClientConfig, viewer?:
         const native = (win as { location?: unknown })?.location;
         return (typeof native === "object" && native !== null ? opaqueLocationView(win as object, viewer) : undefined) ?? native;
     }
+    // A window still on its initial about:blank (a popup the page just
+    // opened, a frame not yet navigated) has no runtime of its own, but it
+    // is the proxy's origin: part of the page tree. Its location is a view
+    // too — a pop-under's `t = window.open(page); t.location.href = ad` a
+    // millisecond later sent the popup straight to the ad's origin
+    // (iafd.com, 2026-11-30). What it is given resolves against the
+    // caller's base, as natively (HTML: the href setter parses relative to
+    // the entry settings object; about:blank has none of its own).
+    let blank = false;
+    try { blank = real.href === "about:blank" || real.href === "about:srcdoc"; } catch { blank = false; }
     const base = (): URL => {
         const r = (win as { $rewriter?: { get_base_url?: () => URL | null } }).$rewriter;
         const b = r?.get_base_url?.();
         if (b) return b;
+        if (blank && viewer) {
+            const vb = (viewer as unknown as { $rewriter?: { get_base_url?: () => URL | null } }).$rewriter?.get_base_url?.();
+            if (vb) return vb;
+            return new URL(unwrapProxiedUrl(viewer.location.href, config));
+        }
         const original = unwrapProxiedUrl(real.href, config);
         return new URL(original);
     };
     try {
-        if (unwrapProxiedUrl(real.href, config) === real.href && !(win as { $rewriter?: unknown }).$rewriter) return real;
+        if (!blank && unwrapProxiedUrl(real.href, config) === real.href && !(win as { $rewriter?: unknown }).$rewriter) return real;
     } catch {
         return real;
     }

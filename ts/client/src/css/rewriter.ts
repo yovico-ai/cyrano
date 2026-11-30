@@ -1,5 +1,7 @@
 import type { RewriteOne } from "../patches/referrer-policy";
 import { SafeMap } from "../native/intrinsics";
+import type { Dest } from "../url/containment";
+import { dataText, namesScheme, rewriteDataScript } from "../url/data-url";
 // Client-side CSS rewriter: the URLs in CSS text, through the proxy.
 //
 // A port of spec/Css.agda, which is the authority — keep this in step with
@@ -331,6 +333,82 @@ export function rewriteCssText(src: string, rewriteOne: RewriteOne): string {
     }
     return out;
 }
+
+/** One change to CSS text: [start, end) of the input replaced by `text`. */
+export interface CssEdit { start: number; end: number; text: string }
+
+/**
+ * The changes rewriteCssText makes to `src`, each as small as it can be: a
+ * URL's value where it stands — its quotes, `url(` and `)` as written —
+ * when the token holds the value as it is (no escapes) and the new one
+ * needs none; else the whole token, as rewriteCssText writes it. Applied to
+ * text whose URLs are complete they give rewriteCssText(src); on a piece
+ * of a style's text (a template's text nodes, one by one) they add no
+ * quote or parenthesis of their own.
+ */
+export function cssUrlEdits(src: string, rewriteOne: RewriteOne): CssEdit[] {
+    const edits: CssEdit[] = [];
+    if (typeof src !== "string" || src.length === 0 || !/url|import|image-set|\\/i.test(src)) return edits;
+    const toks = tokenize(src);
+    const rs = roles(toks);
+    let at = 0;
+    for (let i = 0; i < toks.length; at += toks[i]!.text.length, i++) {
+        const t = toks[i]!;
+        const r = rs[i];
+        if (r === "plain") continue;
+        const imported = r === "importUrl" || r === "importString";
+        const u = imported && rewriteOne.withMark ? rewriteOne.withMark(t.value, null, "css") : rewriteOne(t.value);
+        if (u === t.value) continue;
+        noteWrittenUrl(u, t.value);
+        const isUrlTok = r === "url" || r === "importUrl";
+        const whole = isUrlTok ? `url(${plainInUrl(u) ? u : serializeString(u)})` : serializeWith(t.text[0] === "'" ? "'" : '"', u);
+        let inner = -1, len = 0;
+        if (isUrlTok) {
+            // url(value) or, at the end of a piece, url(value
+            const v = t.text.slice(4);
+            if ((v === t.value + ")" || v === t.value) && plainInUrl(u)) { inner = 4; len = t.value.length; }
+        } else {
+            const q = t.text[0]!;
+            const v = t.text.slice(1);
+            const plain = (s: string): boolean => {
+                for (const c of s) { const n = c.codePointAt(0)!; if (c === q || c === "\\" || n <= 31 || n === 127) return false; }
+                return true;
+            };
+            if ((v === t.value + q || v === t.value) && plain(t.value) && plain(u)) { inner = 1; len = t.value.length; }
+        }
+        edits.push(inner < 0 ? { start: at, end: at + t.text.length, text: whole } : { start: at + inner, end: at + inner + len, text: u });
+    }
+    return edits;
+}
+
+/**
+ * The URL a stylesheet given the data: URL `url` gets, for what it is
+ * requested for (spec Attrs.dataText cssText, DataUrl): a data: URL of its
+ * CSS rewritten — a reference naming its scheme proxified (a data:
+ * stylesheet it imports again so), a relative one as written — Chromium
+ * resolves it against the document's base (measured), which the browser
+ * holds proxied — or null to keep it (no
+ * stylesheet's, no data: URL, does not read, nothing changes). Such a
+ * stylesheet loaded its @font-face sources and @import from their origins
+ * (business.facebook.com, betpawa.ug). Go cssrewrite.DataStyle.
+ */
+export function dataStylesheetFor(url: string, dest: Dest | null, rewriteOne: RewriteOne): string | null {
+    if (dataText(dest) !== "css" || !/^[\x00-\x20]*data:/i.test(url)) return null;
+    const hit = dataSheets.get(url);
+    if (hit !== undefined) return hit;
+    const own: RewriteOne = Object.assign((u: string): string => (namesScheme(u) ? rewriteOne(u) : u), {
+        withMark: (u: string, policy: string | null, d: Dest | null, integrity?: string | null): string => {
+            const nested = dataStylesheetFor(u, d, rewriteOne);
+            if (nested !== null) return nested;
+            if (!namesScheme(u)) return u;
+            return rewriteOne.withMark ? rewriteOne.withMark(u, policy, d, integrity) : rewriteOne(u);
+        },
+    });
+    const now = rewriteDataScript(url, (text) => rewriteCssText(text, own));
+    if (now !== null) dataSheets.set(url, now);
+    return now;
+}
+const dataSheets = new SafeMap<string, string>();
 
 // The URLs a page wrote in CSS, by the proxified form they were given: a
 // specified value (a rule's cssText, a declaration) reads back the URL as

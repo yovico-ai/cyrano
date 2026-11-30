@@ -317,6 +317,13 @@ func applyAttrRules(tag string, svg bool, attrs []html.Attribute, cfg *Config) [
 		if (dest == urlrewrite.DestFrame || dest == urlrewrite.DestInert) && urlrewrite.DataDocKind(raw) != "" {
 			return rewriteDataDocument(raw, cfg, dest == urlrewrite.DestInert)
 		}
+		// A stylesheet given a data: URL: its CSS rewritten, in a data: URL
+		// again (spec Attrs.dataText; Config.RewriteDataStyle).
+		if cfg.RewriteDataStyle != nil {
+			if now := cfg.RewriteDataStyle(raw, dest); now != raw {
+				return now
+			}
+		}
 		base := cfg.BaseURL
 		if tag == "base" && !svg {
 			base = preBase

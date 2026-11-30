@@ -331,3 +331,17 @@ func DataDocKind(raw string) string {
 	}
 	return ""
 }
+
+// DataText is spec Attrs.dataText: what a data: URL an element's attribute
+// holds is rewritten as, by what it is requested for — "js" for a script,
+// "css" for a stylesheet (a link's, a style preload's, an @import's), ""
+// for anything else (it keeps its data: URL).
+func DataText(d Dest) string {
+	switch d {
+	case DestScript, DestScriptCred:
+		return "js"
+	case DestStyle, DestStyleCred:
+		return "css"
+	}
+	return ""
+}

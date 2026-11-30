@@ -6,7 +6,7 @@
 import fc from "fast-check";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { readDataUrl, rewritable, wrapped } from "../../src/url/data-url";
+import { dataText, readDataUrl, rewritable, wrapped } from "../../src/url/data-url";
 import { dataDocKind, dataDocument } from "../../src/patches/blob-document";
 import { OracleClient, locateOracle, oracleRequired } from "./oracle-client";
 
@@ -58,5 +58,11 @@ describe.skipIf(located.skip !== "")("data: URLs: spec conformance", () => {
             const got = d === null ? "none" : [rewritable(d) ? "1" : "0", d.head, hex(d.body), wrapped(d.head, d.body)].join("\t");
             expect(got).toBe(want);
         }), { numRuns: 3000 });
+    });
+
+    it("dataText is Attrs.dataText, for every destination and none", async () => {
+        for (const d of [null, "js", "css", "frame", "inert", "set", "mjs", "cred", "jsc", "cssc", "anon"] as const) {
+            expect(dataText(d) ?? "-").toBe(await oracle.ask("datatext", [d ?? "-"]));
+        }
     });
 });

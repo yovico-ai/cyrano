@@ -5,7 +5,8 @@
 // the same rewriting decision (which URLs are touched, which are not).
 
 import { describe, expect, it } from "vitest";
-import { rewriteCssText } from "../../src/css/rewriter";
+import fc from "fast-check";
+import { cssUrlEdits, rewriteCssText } from "../../src/css/rewriter";
 
 const tag = (url: string): string =>
     url + (url.includes("?") ? "&" : "?") + "p=1";
@@ -122,5 +123,41 @@ describe("rewriteCssText — preservation", () => {
         const got = rewriteCssText(css, tag);
         expect(got).toContain("@media (max-width: 600px)");
         expect(got).toContain(`background: url('icon.png?p=1')`);
+    });
+});
+
+// A style's text written in pieces (a template's text nodes): the edits
+// rewriteCssText makes, each as small as it can be (cssUrlEdits) — applied
+// to whole CSS they give rewriteCssText's output, and applied to a piece of
+// it (what a style holds while a template is still writing) they change no
+// more than URL values: no quote or parenthesis of their own.
+describe("cssUrlEdits", () => {
+    const rw = Object.assign((u: string): string => (/^https?:/.test(u) ? "https://proxy.example/cyrano/" + u.replace("://", "/") : u),
+        { withMark: (u: string): string => (/^https?:/.test(u) ? "https://proxy.example/cyrano/css!" + u.replace("://", "/") : u) });
+    const apply = (src: string, edits: { start: number; end: number; text: string }[]): string => {
+        let out = "", at = 0;
+        for (const e of edits) { out += src.slice(at, e.start) + e.text; at = e.end; }
+        return out + src.slice(at);
+    };
+    const piece = fc.constantFrom(".a{background-image:url('https://x.example/s.png')}", '.b{background:url("https://x.example/b.png")}',
+        ".c{background:url(https://x.example/c.png)}", "@import 'https://x.example/i.css';", "@import url(https://x.example/j.css);",
+        ".d{background:url('rel.png')}", ".e{background:URL( https://x.example/e.png )}", ".f{background:url('https://x.example/q\\'.png')}",
+        ".g{background:image-set('https://x.example/g.png' 1x)}", ".h{color:red}", " ", "\n");
+    it("applied to whole CSS, they are rewriteCssText", () => {
+        fc.assert(fc.property(fc.array(piece, { maxLength: 6 }), (ps) => {
+            const src = ps.join("");
+            expect(apply(src, cssUrlEdits(src, rw))).toBe(rewriteCssText(src, rw));
+        }));
+    });
+    it("applied to a piece, they change URL values only", () => {
+        fc.assert(fc.property(fc.array(piece, { minLength: 1, maxLength: 4 }), fc.nat(), (ps, n) => {
+            const whole = ps.join("");
+            const src = whole.slice(0, n % (whole.length + 1));
+            for (const e of cssUrlEdits(src, rw)) {
+                const was = src.slice(e.start, e.end);
+                // a value edit: neither side holds a quote or a parenthesis
+                if (!/^url\(|^['"]/.test(e.text)) expect(/['"()]/.test(was + e.text)).toBe(false);
+            }
+        }));
     });
 });

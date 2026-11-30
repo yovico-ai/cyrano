@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { FEDCM_REJECT_MS, patchFedCM } from "../../src/patches/fedcm";
 
@@ -15,7 +15,11 @@ describe("FedCM refusal", () => {
         const t0 = Date.now();
         let ready = false;
         setTimeout(() => { ready = true; }, 20); // what GSI's button installs after calling get()
+        // (Chrome's random extra delay drawn as its least here: up to a minute otherwise.)
+        const draw = vi.spyOn(Math, "random").mockReturnValue(0);
         const e = await c.get({ identity: { providers: [{ configURL: "https://idp.example/c.json", clientId: "x" }] } }).then(() => null, (x: unknown) => x as DOMException);
+        expect(draw).toHaveBeenCalled();
+        draw.mockRestore();
         expect(ready).toBe(true);
         expect(Date.now() - t0).toBeGreaterThanOrEqual(FEDCM_REJECT_MS - 20);
         expect(e?.name).toBe("NetworkError");

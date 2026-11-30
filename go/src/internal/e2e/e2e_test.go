@@ -706,6 +706,63 @@ func TestE2E_DataScriptRewritten(t *testing.T) {
 	}
 }
 
+// TestE2E_DataStylesheetRewritten — a stylesheet given a data: URL (a
+// link's href, an @import's, a style preload's): its CSS rewritten in a
+// data: URL again, a reference naming its scheme proxified (a data: one it
+// imports again so), a relative one as written (spec Attrs.dataText;
+// cssrewrite.DataStyle). Its @font-face sources and @import loaded from
+// their origins (business.facebook.com, betpawa.ug, 2026-11-30).
+func TestE2E_DataStylesheetRewritten(t *testing.T) {
+	enc := func(s string) string { return base64.StdEncoding.EncodeToString([]byte(s)) }
+	inner := `@font-face{font-family:F;src:url(https://fonts.example/f.woff2)}`
+	sheet := `@import "https://fonts.example/css?family=R"; @import url(data:text/css;base64,` + enc(inner) + `); .a{background:url(rel.png)}`
+	up := startInlineServer(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = io.WriteString(w, `<!doctype html><head>`+
+			`<link id="s" rel="stylesheet" href="data:text/css;charset=utf-8,`+url.PathEscape(sheet)+`">`+
+			`<link id="p" rel="preload" as="style" href="data:text/css;base64,`+enc(inner)+`">`+
+			`<link id="i" rel="icon" href="data:text/css,`+url.PathEscape(inner)+`">`+
+			`<style>@import url("data:text/css;base64,`+enc(inner)+`");</style>`)
+	})
+	proxy := startProxy(t)
+	status, body := getVia(t, proxy, up.URL+"/p")
+	if status != 200 {
+		t.Fatalf("status %d", status)
+	}
+	hrefOf := func(id string) string {
+		m := regexp.MustCompile(`id="` + id + `"[^>]*?href="([^"]*)"|href="([^"]*)"[^>]*?id="` + id + `"`).FindStringSubmatch(body)
+		if m == nil {
+			t.Fatalf("no link %s:\n%.900s", id, body)
+		}
+		return html.UnescapeString(m[1] + m[2])
+	}
+	text := func(src string) string {
+		d, ok := urlrewrite.ReadDataURL(src)
+		if !ok {
+			t.Fatalf("not a data: URL that reads: %q", src)
+		}
+		return string(d.Body)
+	}
+	s := text(hrefOf("s"))
+	if !strings.Contains(s, "/cyrano/https!css/fonts.example/css?family=R") || !strings.Contains(s, "url(rel.png)") || strings.Contains(s, `"https://fonts.example`) {
+		t.Errorf("data: stylesheet: absolute @import proxified, relative as written, got %q", s)
+	}
+	imp := regexp.MustCompile(`url\("?(data:[^")]*)`).FindStringSubmatch(s)
+	if imp == nil || !strings.Contains(text(imp[1]), "/cyrano/https/fonts.example/f.woff2") {
+		t.Errorf("the data: stylesheet it imports not rewritten: %q", s)
+	}
+	if p := text(hrefOf("p")); !strings.Contains(p, "/cyrano/https/fonts.example/f.woff2") {
+		t.Errorf("a style preload's data: URL not rewritten: %q", p)
+	}
+	if hrefOf("i") != "data:text/css,"+url.PathEscape(inner) {
+		t.Errorf("a data: URL no stylesheet is asked for changed: %q", hrefOf("i"))
+	}
+	st := regexp.MustCompile(`<style[^>]*>@import url\("?(data:[^")]*)`).FindStringSubmatch(body)
+	if st == nil || !strings.Contains(text(st[1]), "/cyrano/https/fonts.example/f.woff2") {
+		t.Errorf("a <style>'s @import of a data: stylesheet not rewritten:\n%s", body[strings.LastIndex(body, "<style"):])
+	}
+}
+
 // TestE2E_SpeculationRulesHeader — the rule sets a Speculation-Rules header
 // names are fetched by the browser itself: they go through the proxy
 // (spec/Speculation.agda; chadscafe.com's came from its origin); scripts

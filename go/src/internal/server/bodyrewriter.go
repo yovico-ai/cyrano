@@ -208,6 +208,7 @@ func makeBodyRewriter(vhost *config.VHost, proxyCfg urlrewrite.ProxyConfig, logg
 		cfg.RewriteInlineJS = rewriteJSFor(target)
 		cfg.RewriteJSURL = rewriteJSURL
 		cfg.RewriteDataScript = rewriteDataScript
+		cfg.RewriteDataStyle = func(raw string, d urlrewrite.Dest) string { return cssrewrite.DataStyle(raw, d, proxyCfg) }
 		cfg.RewriteInlineCSS = rewriteCSS(target)
 		return cfg
 	}

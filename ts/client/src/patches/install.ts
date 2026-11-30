@@ -29,6 +29,7 @@ import { patchCrossOriginWindows, patchNamedFrames } from "./cross-origin-window
 import { patchResponseHeaders } from "./response-headers";
 import { patchEmbeddedContext } from "./embedded";
 import { patchFedCM } from "./fedcm";
+import { patchWebAuthn } from "./webauthn";
 import { patchPaymentRequest } from "./payment-request";
 import { patchAdAuction } from "./ad-auction";
 import { patchErrorEvents } from "./error-events";
@@ -64,7 +65,7 @@ import { patchDynamicHtml } from "./dynamic-html";
 import { patchCssRules } from "./css-rules";
 import { patchCssStyleDeclaration } from "./css-style-declaration";
 import { patchCssomRead } from "./cssom-read";
-import { pairWrittenCss, writtenUrl } from "../css/rewriter";
+import { dataStylesheetFor, pairWrittenCss, writtenUrl } from "../css/rewriter";
 import { onCssOriginal } from "../native/originals";
 import { unwrapUrlsInText } from "../url/error-text";
 import { patchFunctionConstructor } from "./function-ctor";
@@ -113,18 +114,21 @@ export function installPatches(
     };
     // (withPolicy: the same, for a request made under its own referrer
     // policy — the proxified URL carries it; patches/referrer-policy.ts.)
-    const rewriterFor = (base: () => URL): RewriteOne => Object.assign((rawUrl: string): string =>
+    // A stylesheet given a data: URL (a link's, a style preload's, an
+    // @import's) gets its CSS rewritten in a data: URL again (spec
+    // Attrs.dataText; css/rewriter.ts dataStylesheetFor).
+    const rewriterFor = (base: () => URL): RewriteOne => { const self: RewriteOne = Object.assign((rawUrl: string): string =>
         rewriteUrl(rawUrl, base(), config), {
         withPolicy: (rawUrl: string, policy: string): string => rewriteUrl(rawUrl, base(), config, policy),
         withMark: (rawUrl: string, policy: string | null, dest: Dest | null, integrity?: string | null): string =>
-            rewriteUrl(rawUrl, base(), config, policy ?? undefined, dest ?? undefined, integrity ?? undefined),
+            dataStylesheetFor(rawUrl, dest, self) ?? rewriteUrl(rawUrl, base(), config, policy ?? undefined, dest ?? undefined, integrity ?? undefined),
         baseHref: (): string => base().href,
         withBase: (href: string): RewriteOne | null => {
             let b: URL;
             try { b = new URL(href, base()); } catch { return null; }
             return rewriterFor(() => b);
         },
-    });
+    }); return self; };
     const rewriteOne: RewriteOne = rewriterFor(documentBase);
     rewriteOne.atDocumentUrl = rewriterFor(getCurrentBaseUrl);
     const unwrapOne = (proxiedUrl: string): string =>
@@ -230,6 +234,7 @@ export function installPatches(
     step("patchResponseHeaders", () => patchResponseHeaders(targetWindow, opaqueOrigin));
     // FedCM requests would leave the browser outside the proxy (patches/fedcm.ts).
     step("patchFedCM", () => patchFedCM(targetWindow));
+    step("patchWebAuthn", () => patchWebAuthn(targetWindow));
     // URL-based payment methods would have the browser fetch outside the proxy (patches/payment-request.ts).
     step("patchPaymentRequest", () => patchPaymentRequest(targetWindow));
     // Protected Audience joins and auctions would have the browser fetch outside the proxy (patches/ad-auction.ts).

@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from "vite";
 import { resolve } from "node:path";
+import ts from "typescript";
 
 // Bundled third-party code calls the built-ins it calls; a page can have
 // replaced them (mountaineers.org's Plone bundle made startsWith a RegExp,
@@ -66,6 +67,59 @@ function padNatives(): Plugin {
     };
 }
 
+// Every global the bundle reads (URL, String, Promise, Request…), captured as
+// it loads — before any page script — in the bundle's own scope. A classic
+// script's top-level `var URL = "…"` replaces the global object's URL
+// (ipat.jra.go.jp's login page): the runtime's `new URL(…)` then threw at
+// every call, its unwrapping fell back to the proxied URL (baseURI, a link's
+// href), and the links the page wrote went out unproxied. The names are the
+// chunk's free identifiers, found by the TypeScript checker; `document`
+// stays live (an adopted frame's realm gets a new one), and so do the
+// values no script can replace.
+const LIVE = new Set(["document", "arguments", "undefined", "NaN", "Infinity"]);
+export function freeGlobals(code: string): string[] {
+    const file = "/__crn_bundle.js";
+    const host = ts.createCompilerHost({ allowJs: true, noEmit: true });
+    const getSourceFile = host.getSourceFile.bind(host);
+    host.getSourceFile = (name, lang, ...rest) => (name === file ? ts.createSourceFile(file, code, lang, true, ts.ScriptKind.JS) : getSourceFile(name, lang, ...rest));
+    const prog = ts.createProgram([file], { allowJs: true, noEmit: true, target: ts.ScriptTarget.ES2022, lib: ["lib.es2023.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts"] }, host);
+    const checker = prog.getTypeChecker();
+    const sf = prog.getSourceFile(file)!;
+    const names = new Set<string>();
+    const visit = (n: ts.Node): void => {
+        if (ts.isIdentifier(n)) {
+            const p = n.parent;
+            const isMemberName = ((ts.isPropertyAccessExpression(p) || ts.isPropertyAssignment(p) || ts.isMethodDeclaration(p) || ts.isPropertyDeclaration(p)
+                || ts.isGetAccessorDeclaration(p) || ts.isSetAccessorDeclaration(p)) && p.name === n)
+                || (ts.isBindingElement(p) && p.propertyName === n)
+                || ts.isLabeledStatement(p) || ts.isBreakOrContinueStatement(p);
+            if (!isMemberName && !LIVE.has(n.text)) {
+                const decls = checker.getSymbolAtLocation(n)?.declarations ?? [];
+                if (!decls.some((d) => d.getSourceFile() === sf)) names.add(n.text);
+            }
+        }
+        ts.forEachChild(n, visit);
+    };
+    visit(sf);
+    return [...names].sort();
+}
+function capturedGlobals(): Plugin {
+    return {
+        name: "cyrano-captured-globals",
+        generateBundle(_options, bundle) {
+            for (const chunk of Object.values(bundle)) {
+                if (chunk.type !== "chunk") continue;
+                const names = freeGlobals(chunk.code);
+                if (!names.includes("URL")) this.error("captured globals: URL not found among the bundle's free names");
+                const head = '(function() {\n  "use strict";';
+                if (!chunk.code.startsWith(head)) this.error("captured globals: the bundle does not start with the IIFE's use-strict line");
+                // On the directive's own line: no line of the source map moves.
+                chunk.code = head + `const __crn_g=self,{${names.join(",")}}=__crn_g;` + chunk.code.slice(head.length);
+            }
+        },
+    };
+}
+
 // Emits one IIFE-wrapped script per entry, written directly into the shared
 // asset root at <repo>/go/assets/client/. That directory is served as the
 // static root by the current Node.js server (via proxy/handler.js) and will
@@ -74,7 +128,7 @@ function padNatives(): Plugin {
 // IIFE format avoids any module-loader assumptions on the page side; the script
 // runs immediately on tag load, attaches `window.$rewriter_init`, and that's it.
 export default defineConfig({
-    plugins: [savedBuiltins(), padNatives()],
+    plugins: [savedBuiltins(), padNatives(), capturedGlobals()],
     build: {
         target: "es2020",
         outDir: resolve(__dirname, "../../go/assets/client"),

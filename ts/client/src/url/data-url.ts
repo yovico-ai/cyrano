@@ -8,6 +8,7 @@
 // it): indexing and char codes only.
 
 import { sStarts } from "../native/intrinsics";
+import type { Dest } from "./containment";
 
 /** A data: URL as read: its MIME text as written (";base64" taken off) and its body's bytes. */
 export interface DataUrl {
@@ -288,4 +289,16 @@ export function namesScheme(raw: string): boolean {
         return i > 0 && c === 58;
     }
     return false;
+}
+
+/**
+ * spec Attrs.dataText: what a data: URL an element's attribute holds is
+ * rewritten as, by what it is requested for — a script's as JavaScript, a
+ * stylesheet's (a link's, a style preload's, an @import's) as CSS — or
+ * null: it keeps its data: URL. Go urlrewrite.DataText.
+ */
+export function dataText(dest: Dest | null): "js" | "css" | null {
+    if (dest === "js" || dest === "jsc") return "js";
+    if (dest === "css" || dest === "cssc") return "css";
+    return null;
 }

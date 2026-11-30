@@ -24,7 +24,7 @@ import { SafeWeakMap, SafeWeakSet, nO, nOP, nR, ncall } from "../native/intrinsi
 import type { ClientConfig } from "../config";
 import { replaceValue, wrapMethod } from "../native/surface";
 import { injectIntoIframe } from "../runtime/iframe-injection";
-import { rawText, rawTextTarget, rewriteTextNode } from "./dynamic-html";
+import { rawText, rawTextTarget, resyncStyle, rewriteTextNode } from "./dynamic-html";
 import { rewriteCssText } from "../css/rewriter";
 import { scriptKindOf } from "./script-kind";
 import { trusted } from "../native/trusted";
@@ -276,7 +276,10 @@ export function patchDynamicIframeAppend(
             if (key !== "replaceChild" && parent && (parent.tagName === "SCRIPT" || parent.tagName === "STYLE")) rewriteTextNode(parent, node, rewriteOne);
             if (node instanceof Object) rewriteUrlBeforeInsert(node as Node);
             // A fragment is empty once inserted: its frames are found first.
-            return inserting(framesIn(node), () => nR.apply(native, self, args) as Node);
+            const out = inserting(framesIn(node), () => nR.apply(native, self, args) as Node);
+            // A style's text in pieces: a URL across them (resyncStyle).
+            if (parent && parent.tagName === "STYLE") resyncStyle(parent, rewriteOne);
+            return out;
         });
     }
     // The ParentNode / ChildNode methods and insertAdjacentElement insert
@@ -301,7 +304,9 @@ export function patchDynamicIframeAppend(
                     if (n instanceof Object) rewriteUrlBeforeInsert(n as Node, key === "moveBefore");
                     frames.push(...framesIn(n));
                 }
-                return inserting(frames, () => nR.apply(native, self, args));
+                const out = inserting(frames, () => nR.apply(native, self, args));
+                if (raw && raw.tagName === "STYLE") resyncStyle(raw, rewriteOne);
+                return out;
             });
         }
     }

@@ -303,3 +303,32 @@ credDest true  nothing            = just destCred
 credDest true  (just destScript)  = just destScriptCred
 credDest true  (just destStyle)   = just destStyleCred
 credDest true  d                  = d
+
+------------------------------------------------------------------------
+-- A data: URL an element's URL attribute holds (spec/DataUrl.agda): its
+-- text is code the rewriter never saw, read as the browser reads it and
+-- given back as a data: URL of the rewritten text — by what it is
+-- requested for: a script's as JavaScript, a stylesheet's (a link's, a
+-- style preload's, an @import's) as CSS, in which a reference naming its
+-- scheme is proxified (a data: one again so) and a relative one stays as
+-- written (a script's resolves against nothing; a stylesheet's against the
+-- document's base — measured in Chromium — which the browser holds
+-- proxied: through the proxy either way). Anything else keeps its
+-- data: URL (images, media: they load nothing). A stylesheet given so
+-- loaded its @font-face sources and @import from their origins
+-- (business.facebook.com's fonts, betpawa.ug's Google Fonts, 2026-11-30).
+
+data DataText : Set where
+  jsText cssText : DataText
+
+dataText : Maybe Dest → Maybe DataText
+dataText (just destScript)     = just jsText
+dataText (just destScriptCred) = just jsText
+dataText (just destStyle)      = just cssText
+dataText (just destStyleCred)  = just cssText
+dataText _                     = nothing
+
+dataTextName : Maybe DataText → Str
+dataTextName (just jsText)  = toList "js"
+dataTextName (just cssText) = toList "css"
+dataTextName nothing        = toList "-"

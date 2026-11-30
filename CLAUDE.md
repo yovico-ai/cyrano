@@ -237,7 +237,13 @@ OAuth / payment pattern) gets its opener's runtime as an empty frame its
 creator's (`patches/window-open.ts`, `injectIntoWindow`): what is written
 into it and where the opener sends it go through the proxy, its cookies
 and origin are the opener's (`popup-blank-vs-chromium`;
-`document.open(url, name, features)` is the window's open).
+`document.open(url, name, features)` is the window's open). A window
+still on its initial about:blank with no runtime of its own (a popup just
+opened on a URL) is the proxy's origin too: its location is a view, what it
+is given resolved against the caller's base (`foreignLocationView`): a
+pop-under's `t = window.open(page); t.location.href = ad` a millisecond
+later sent the popup to the ad's origin directly (iafd.com;
+`popup-blank-location-vs-chromium`).
 
 ## Known gaps
 
@@ -778,11 +784,22 @@ Use-As-Dictionary gains `, type=crn`, which Chromium does not register). TLS res
   `<meta name="referrer">` is honoured (the proxy needs the full Referer);
   `new Request(url)` is proxified; FedCM requests are refused as if the
   user had turned third-party sign-in off (`patches/fedcm.ts` — the
-  browser would make them outside the proxy). **Not verified: the
+  browser would make them outside the proxy), after Chrome's delay: the
+  provider's round trips, then a random part of a minute (measured
+  2–38 s; at 400 ms flat womansday.com's One Tap callback ran early and
+  threw). **Not verified: the
   credentialed half** (submitting a login, the redirect or popup back to
   the relying site, token exchange) — it needs a person to sign in.
   Cannot work by design: passkeys / WebAuthn (bound to the proxy's
-  origin), FedCM / One Tap.
+  origin), FedCM / One Tap. WebAuthn calls are answered by the runtime as
+  a headed Chrome answers a user with no passkey for the site, the browser
+  never asked (spec/WebAuthn.agda, `patches/webauthn.ts`;
+  `webauthn-vs-chromium`, HEADED=1 against direct): a conditional get
+  waits until its signal aborts, other gets and creates are
+  NotAllowedError, the Signal API does nothing — Chrome had fetched the
+  site's `/.well-known/webauthn` itself, outside the proxy, and refused
+  (m.facebook.com's sign-in); a default RP ID would have been the proxy's
+  host, shared by every site.
 - **Random-site testing** (2026-11-18; Google 3 random words, compare
   direct vs proxied with `ts/e2e/tools/live-compare.cjs` — real Chrome on
   the nested display `:97` by default (`CRN_DISPLAY`; it refuses to start
@@ -933,7 +950,12 @@ Use-As-Dictionary gains `, type=crn`, which Chromium does not register). TLS res
   /replaceChildren/after strings; its text node's data, nodeValue,
   textContent, append/insert/delete/replaceData — goober's CSS-in-JS on
   bearsaver.com; insertAdjacentText) is rewritten, each text node keeping its
-  original for read-back; event handler attributes (`on` + a–z, any
+  original for read-back; a `<style>` written in pieces — `url('`, the URL,
+  `')` as text nodes of their own (Google's app launcher, Wiz) — is
+  rewritten whole after each change to its pieces, each URL's value edited
+  where it stands (`resyncStyle`, `cssUrlEdits`; only where a piece leaves
+  a url( / @import / image-set( open: CSS-in-JS appends hundreds;
+  `style-pieces-vs-chromium`); event handler attributes (`on` + a–z, any
   element: spec/Attrs.agda handler) are JS-rewritten as function bodies in
   both runtimes (birdies.com, guns.com; `event-handlers-vs-chromium`);
   http: and https: to one host
@@ -949,7 +971,14 @@ Use-As-Dictionary gains `, type=crn`, which Chromium does not register). TLS res
   admitting data: runs it as directly; a tab or newline inside the URL is
   outside the model (Chromium keeps them in some, drops them in others)
   and the URL is left as is (vegrecipesofindia.com's PWA module;
-  `data-script-vs-chromium`, Go `TestE2E_DataScriptRewritten`); a worker
+  `data-script-vs-chromium`, Go `TestE2E_DataScriptRewritten`); so is a
+  stylesheet given one (a link's href, a style preload's, an `@import`'s —
+  spec Attrs.dataText; Go `cssrewrite.DataStyle`, TS `dataStylesheetFor`
+  through `withMark`): its references naming a scheme proxified, relative
+  ones as written (Chromium resolves those against the document's base,
+  measured — held proxied) — its fonts and imports loaded from their
+  origins (business.facebook.com, betpawa.ug; `data-stylesheet-vs-chromium`,
+  Go `TestE2E_DataStylesheetRewritten`); a worker
   made inside a worker gets the runtime as one made in a window (blob: /
   data: source rewritten; douyin.com's decoders; `nested-worker-vs-chromium`). The
   `Speculation-Rules` header's rule-set URLs are proxified
@@ -1300,7 +1329,12 @@ Use-As-Dictionary gains `, type=crn`, which Chromium does not register). TLS res
   keep it so in new code (write
   `sStarts(s, p)`, not `s.startsWith(p)`). tldts (the public-suffix list)
   is routed to them by a Vite transform (`vite.config.ts`); acorn calls
-  none of them. Still live: the other Array/String/RegExp methods and
+  none of them. Every global the bundle names (`URL`, `String`, `Promise`,
+  `Request`… — its free identifiers, found by the TypeScript checker at
+  build) is captured as it loads, in the bundle's own scope
+  (`capturedGlobals`; `document` stays live): ipat.jra.go.jp's top-level
+  `var URL = "…"` made every `new URL` of the runtime throw, its links
+  read and left as the proxy's (`page-globals-vs-chromium`). Still live: the other Array/String/RegExp methods and
   iteration (for…of, spread). A page may also delete its globals and
   freeze its global object (SES-style hardening: ChatGPT's "Writing" card
   runner keeps only the language's own in its worker, then deep-freezes):

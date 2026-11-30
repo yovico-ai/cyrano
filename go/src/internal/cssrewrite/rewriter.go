@@ -38,8 +38,36 @@ func Rewrite(src []byte, opts Options) []byte {
 		return src
 	}
 	return []byte(RewriteTextDest(string(src), func(u string, d urlrewrite.Dest) string {
+		if now := DataStyle(u, d, opts.Proxy); now != u {
+			return now
+		}
 		return urlrewrite.RewriteDest(u, opts.BaseURL, opts.Proxy, d)
 	}))
+}
+
+// DataStyle is the URL a stylesheet given the data: URL raw gets (spec
+// Attrs.dataText cssText, DataUrl): a data: URL of its CSS rewritten — a
+// reference naming its scheme proxified (a data: stylesheet it imports
+// again so), a relative one as written — Chromium resolves it against the
+// document's base (measured), which the browser holds proxied — or raw itself when d is no stylesheet's, raw is no data: URL,
+// or it does not read (urlrewrite.RewriteDataScript). Such a stylesheet
+// loaded its @font-face sources and @import from their origins
+// (business.facebook.com, betpawa.ug). TS: css/rewriter.ts dataStylesheetFor.
+func DataStyle(raw string, d urlrewrite.Dest, proxy urlrewrite.ProxyConfig) string {
+	if urlrewrite.DataText(d) != "css" {
+		return raw
+	}
+	return urlrewrite.RewriteDataScript(raw, func(text string) string {
+		return RewriteTextDest(text, func(u string, d urlrewrite.Dest) string {
+			if now := DataStyle(u, d, proxy); now != u {
+				return now
+			}
+			if !urlrewrite.NamesScheme(u) {
+				return u
+			}
+			return urlrewrite.RewriteDest(u, nil, proxy, d)
+		})
+	})
 }
 
 type kind uint8
