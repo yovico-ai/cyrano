@@ -1,0 +1,12 @@
+**/node_modules
+.git
+.claude
+.playwright-mcp
+*.png
+ts/e2e
+ts/bug-miner
+spec
+go/assets/cyrano
+go/assets/client
+**/test-results
+**/playwright-report
