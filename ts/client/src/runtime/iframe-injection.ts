@@ -14,7 +14,8 @@ import { srcdocReferrerFrom } from "../url/srcdoc-referrer";
 import { unwrapProxiedUrl } from "../url/containment";
 import { internalsOf } from "../native/internals";
 import { adoptDocument } from "./bootstrap";
-import { contentWindowOf } from "../native/cross-origin";
+import { contentWindowOf, windowOrigin } from "../native/cross-origin";
+import { restoreBaseline, takeBaseline } from "../native/realm-baseline";
 import type { ClientConfig } from "../config";
 import type { RewriterApi } from "./api-types";
 
@@ -98,6 +99,45 @@ export function injectIntoIframe(
     let referrer: string | null | undefined;
     try { if (iframe.hasAttribute("srcdoc")) referrer = srcdocReferrerFrom(parentWindow, parentConfig as { rp?: unknown }); } catch { referrer = undefined; }
     injectIntoWindow(childWindow, parentWindow, parentConfig, parentBaseHref, referrer);
+    if (doc === "pending") noteBaseline(childWindow, parentWindow, parentConfig);
+}
+
+/**
+ * A frame's realm, put back when a document of another original origin
+ * than its creator's takes the window over (spec/Frames.agda realmKept;
+ * native/realm-baseline.ts). Noted the first time page code reaches the
+ * frame through the view of it while it is on its way to another origin
+ * (native/cross-origin.ts: the only way in; noting costs some 7 ms, so
+ * not for every frame). A frame reached while on its way to its creator's
+ * origin, then sent elsewhere, keeps what was done to it (a gap).
+ */
+function noteBaseline(child: Window, parentWindow: Window, parentConfig: ClientConfig): void {
+    const internals = internalsOf(child);
+    const creator = windowOrigin(parentWindow);
+    if (!internals || internals.noteRealm || internals.fresh || !creator) return;
+    const originOf = (href: string): string | null => {
+        const orig = unwrapProxiedUrl(href, parentConfig);
+        if (orig === href) return null; // not a proxied document (about:, blob:, data:)
+        try { return new URL(orig).origin; } catch { return null; }
+    };
+    internals.noteRealm = () => {
+        delete internals.noteRealm;
+        try { if (String(child.location.href) !== "about:blank") return; } catch { return; }
+        const snap = takeBaseline(child);
+        internals.fresh = () => {
+            let href = "";
+            try { href = String(child.location.href); } catch { return; }
+            if (href === "about:blank") return; // still the initial about:blank
+            delete internals.fresh;
+            const now = originOf(href);
+            if (now !== null && !realmKept(creator, now)) restoreBaseline(snap);
+        };
+    };
+}
+
+/** spec/Frames.agda realmKept: the Window (its realm) is kept only for a document of the about:blank's own origin. */
+export function realmKept(creator: string, doc: string): boolean {
+    return creator === doc;
 }
 
 /**

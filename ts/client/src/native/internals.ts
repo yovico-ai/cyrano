@@ -66,6 +66,15 @@ export interface Internals {
     /** The document the per-document steps last ran for. */
     doc?: unknown;
     /**
+     * A frame's about:blank given its creator's runtime: puts its realm back
+     * as it was then when the document now in it is of another original
+     * origin (spec/Frames.agda realmKept; native/realm-baseline.ts), once —
+     * called on the bundle's first line in that document, and at adoption.
+     */
+    fresh?: () => void;
+    /** Notes the realm for `fresh`, once: called when page code first reaches the frame through a view (native/cross-origin.ts). */
+    noteRealm?: () => void;
+    /**
      * The entry point of the copy of the runtime this window runs: the
      * windows it creates get the same copy. A window that adopted its
      * creator's runtime has a copy of its own loaded too (its bootstrap's),

@@ -305,6 +305,21 @@ dataDocKind s with DataUrl.read s
 --     creator's, it is told the document's own URL (its config stays the
 --     creator's: the document has none).
 
+-- Whether the window, and its realm, is kept when a document replaces the
+-- frame's initial about:blank (HTML "navigate", Window reuse; measured in
+-- Chromium: frame-realm-reset-vs-chromium): only for a document of the
+-- about:blank's own origin — its creator's. Directly, a document of
+-- another origin gets a new Window, and whatever page code did to the
+-- about:blank's realm is gone. Through the proxy every document is the
+-- proxy's origin, so the browser keeps the Window: the runtime puts the
+-- realm back as it was when it was given the runtime (its natives, its
+-- prototypes, its global's properties) before the document's first script
+-- runs (an anti-adblock bundle's `removeChild` on every frame it reached
+-- ran inside Google's sodar frame on tigerdroppings.com and freep.com).
+-- creator: the about:blank's origin; doc: the new document's (original).
+realmKept : Str → Str → Bool
+realmKept a b = eqStr a b
+
 data FrameDoc : Set where
   pendingFrame : FrameDoc          -- its initial about:blank (on its way anywhere, or nowhere)
   blankLater   : FrameDoc          -- about:blank / about:srcdoc it was given after
@@ -337,5 +352,9 @@ private
   -- A frame whose document has no script of its own: never the creator's URL.
   fr3 : frameRuntime true ownBare ≡ creatorsOwnUrl
   fr3 = refl
+  rk1 : realmKept (toList "https://www.tigerdroppings.com") (toList "https://ep2.adtrafficquality.google") ≡ false
+  rk1 = refl
+  rk2 : realmKept (toList "https://a.example") (toList "https://a.example") ≡ true
+  rk2 = refl
   fr4 : frameRuntime false ownBare ≡ noRuntime
   fr4 = refl

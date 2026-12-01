@@ -1809,6 +1809,6 @@ it shows: the escaping request's frame and initiator (scratchpad esctrace.cjs pr
 - what it takes: spec/Orb.agda `proxyBlocks` covers scripts only (orb.go checks Sec-Fetch-Dest script, in the body rewriter where the body is buffered). Measure Chromium's ORB per destination (image, style, media, font: no-cors; ranges for media) and apply it to streamed bodies (peek the first 1024 bytes).
 
 ### https://www.usccb.org/
-- kind: challenge only through the proxy (works after it), open
+- kind: challenge only through the proxy (works after it) — not ours (2026-11-30: direct Playwright Chromium and stock Chrome 139 get the same 403 proof-of-work, 1–3 times before the 200; plain curl too. Fastly/Varnish flags the IP after repeated visits. Noted on the way: the chrome146 TLS profile sends Trust Anchors (0xCA34), which Chromium 147 without field trials and Chrome 139 do not — JA4 t13d1517 vs 1516)
 - seen: 2026-11-30, runT2 (direct 200 | cyrano 403), reproduced on recheck (9445)
 - evidence: the proxy's first document request gets a 403 proof-of-work page (Varnish; it sets `X_Obolus_Proof`), solved by the page, and the reload is a 200 — the page loads. Direct Chrome and a plain curl with Chrome's User-Agent get 200 at once. Something in the proxy's request draws the challenge: compare its head (headers, order, client hints) and TLS/H2 with a direct Chrome's (`mitmprobe` one change at a time, CLAUDE.md Cloudflare).

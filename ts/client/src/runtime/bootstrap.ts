@@ -109,6 +109,7 @@ export function adoptDocument(win: Window, internals: Internals, config?: Record
     let doc: unknown;
     try { doc = win.document; } catch { return; }
     if (internals.doc === doc) return;
+    try { internals.fresh?.(); } catch { /* as it is */ }
     internals.doc = doc;
     for (const step of internals.perDocument ?? []) { try { step(); } catch { /* as it is */ } }
 }

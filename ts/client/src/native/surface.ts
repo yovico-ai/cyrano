@@ -133,6 +133,11 @@ export function standIn<F extends object>(
     return wrapper as F;
 }
 
+/** Whether `f` is one of the runtime's stand-ins (any copy's, in this page tree). */
+export function isStandIn(f: unknown): boolean {
+    return (typeof f === "function" || (typeof f === "object" && f !== null)) && masks.has(f as object);
+}
+
 /** Records that `wrapper` must read as `native` (for wrappers built elsewhere). */
 export function maskAs<T extends object>(wrapper: T, native: object): T {
     masks.set(wrapper, masks.get(native) ?? native);

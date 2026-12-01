@@ -30,7 +30,7 @@ import { relaxed } from "../url/document-domain";
 import { sharedData } from "./shared";
 import { stacked } from "./stacked";
 import { maskAs } from "./surface";
-import { SafeWeakMap, SafeWeakSet, nO, nR, nbind, ncall, aIncludes } from "./intrinsics";
+import { SafeWeakMap, SafeWeakSet, nO, nOP, nR, nbind, ncall, aIncludes } from "./intrinsics";
 import { internalsOf } from "./internals";
 import { heldAttr } from "./originals";
 import { frameDest, type Dest } from "../url/containment";
@@ -67,6 +67,11 @@ export function initCrossOrigin(win: Window, origin: () => string, rewriteOne: N
         const F = (win as unknown as { HTMLIFrameElement?: { prototype: object } }).HTMLIFrameElement?.prototype;
         nativeContentWindow = F ? (nO.getOwnPropertyDescriptor(F, "contentWindow")?.get as typeof nativeContentWindow) : undefined;
     }
+}
+
+/** A window's original origin, as its views judge it (none: not set up). */
+export function windowOrigin(win: Window): string | null {
+    try { return viewers.get(win)?.origin() ?? null; } catch { return null; }
 }
 
 /** An iframe's real window, whatever page code is shown. */
@@ -303,6 +308,7 @@ function makeView(t: Window, v: Viewer): object {
     // one per function (`f.alert === f.alert`). Once a committed document
     // has been seen it never forwards again.
     let initial = true;
+    let noted = false;
     const relaxedNow = (): boolean => { try { return relaxedPair(v.win, t, v.origin(), originalOriginOf(t, v.unwrap)); } catch { return false; } };
     const blank = (): boolean => {
         if (relaxedNow()) return true; // relaxed to one domain since (document.domain): as same-origin
@@ -310,13 +316,20 @@ function makeView(t: Window, v: Viewer): object {
         let href = "";
         try { href = t.location.href; } catch { href = ""; }
         if (href !== "about:blank") initial = false;
+        // page code reaches the about:blank's realm: noted, to be put back for
+        // a document of another origin (runtime/iframe-injection.ts noteBaseline)
+        else if (!noted) { noted = true; try { internalsOf(t)?.noteRealm?.(); } catch { /* none */ } }
         return initial;
     };
     const bound = new SafeWeakMap<object, unknown>();
     const forward = (p: string | symbol): unknown => {
         if (p === "window" || p === "self" || p === "frames") return view;
         const val = nR.get(t, p, t) as unknown;
-        if (typeof val !== "function") return val;
+        // A constructor (it has a prototype: Array, Node, a page's function)
+        // is the frame's own, as natively — bound, it had none, and a page
+        // patching the frame's `Array.prototype` threw. An operation (no
+        // prototype: alert, fetch) is bound, its receiver the real window.
+        if (typeof val !== "function" || ncall(nOP.hasOwnProperty, val, "prototype")) return val;
         let b = bound.get(val as object);
         if (!b) { b = nbind(val as (...a: unknown[]) => unknown, t); bound.set(val as object, b); }
         return b;

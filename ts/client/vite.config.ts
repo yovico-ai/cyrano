@@ -114,7 +114,12 @@ function capturedGlobals(): Plugin {
                 const head = '(function() {\n  "use strict";';
                 if (!chunk.code.startsWith(head)) this.error("captured globals: the bundle does not start with the IIFE's use-strict line");
                 // On the directive's own line: no line of the source map moves.
-                chunk.code = head + `const __crn_g=self,{${names.join(",")}}=__crn_g;` + chunk.code.slice(head.length);
+                // First, a frame's realm put back for a document of another
+                // origin than the about:blank it replaced (its creator's
+                // runtime's `fresh`: native/realm-baseline.ts) — before
+                // the globals are taken, which the page may have patched.
+                const fresh = `try{var __crn_r=self.$rewriter,__crn_i=__crn_r&&__crn_r._;if(__crn_i&&__crn_i.fresh)__crn_i.fresh()}catch(e){}`;
+                chunk.code = head + fresh + `const __crn_g=self,{${names.join(",")}}=__crn_g;` + chunk.code.slice(head.length);
             }
         },
     };

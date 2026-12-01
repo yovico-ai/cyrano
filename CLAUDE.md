@@ -703,6 +703,18 @@ Use-As-Dictionary gains `, type=crn`, which Chromium does not register). TLS res
   creator's originals observer gave an adopted frame's parsed nodes the
   creator's prototypes — `instanceof HTMLDivElement` false in the frame,
   Instagram's embed invariant on blog.libro.fm (`frame-realm-wrappers-vs-chromium`).
+  A document of another original origin than its frame's about:blank's
+  creator (spec/Frames.agda realmKept) gets the realm as it was before page
+  code reached into the about:blank: directly the browser gives such a
+  document a new Window, through the proxy it keeps the old one. The realm's
+  own properties (the global, its prototypes, global constructors and theirs,
+  the namespaces) are noted the first time page code reaches the frame
+  through the view and put back on the new document's bundle's first line
+  (`native/realm-baseline.ts`; tigerdroppings.com's anti-adblock removeChild
+  threw in Google's sodar frame: `frame-realm-reset-vs-chromium`). Gaps:
+  listeners added to the window, setPrototypeOf, properties made
+  non-configurable. The view forwards a constructor as the frame's own (bound,
+  it had no prototype).
   Limit: such a document reads its own `URL` from its own realm, proxied.
   The postMessage trampoline is compiled only for a realm other than the
   runtime's own (under Trusted Types a compile is a violation: Pinterest;
